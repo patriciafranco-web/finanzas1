@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Recibo de Cobro #{{ "%06d"|format(tx.id) }}</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #222;
+        }
+        .recibo-box {
+            max-width: 680px;
+            margin: 0 auto;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 28px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #1f4e79;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+        }
+        .titulo {
+            margin: 0;
+            font-size: 22px;
+            color: #1f4e79;
+        }
+        .sub {
+            color: #666;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+        .grid-datos {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 20px;
+            margin-bottom: 18px;
+            font-size: 14px;
+        }
+        .monto-destacado {
+            background: #f0f7ff;
+            border-left: 4px solid #1f4e79;
+            padding: 14px 16px;
+            margin: 18px 0;
+            font-size: 16px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            font-size: 13px;
+        }
+        th, td {
+            border: 1px solid #e0e0e0;
+            padding: 8px 10px;
+            text-align: left;
+        }
+        th {
+            background: #f7f9fb;
+            font-weight: bold;
+        }
+        .num {
+            text-align: right;
+        }
+        .acciones-print {
+            margin-bottom: 16px;
+            text-align: right;
+        }
+        .btn {
+            display: inline-block;
+            padding: 9px 16px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            margin-left: 6px;
+        }
+        .btn-primary {
+            background: #1f4e79;
+            color: #fff;
+        }
+        .btn-secondary {
+            background: #e9ecef;
+            color: #333;
+        }
+        .pie {
+            margin-top: 22px;
+            padding-top: 12px;
+            border-top: 1px dashed #ccc;
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+        }
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            .recibo-box {
+                box-shadow: none;
+                border: none;
+                max-width: 100%;
+                padding: 10px;
+            }
+            .acciones-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="recibo-box">
+        <div class="acciones-print">
+            <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir Ticket / Recibo</button>
+            <a href="{{ url_for('main.cxc_vista') }}" class="btn btn-secondary">Volver a CxC</a>
+        </div>
+
+        <div class="header">
+            <div>
+                <h1 class="titulo">RECIBO DE PAGO</h1>
+                <div class="sub">Comprobante N° {{ "%06d"|format(tx.id) }}</div>
+            </div>
+            <div style="text-align: right; font-size: 13px;">
+                <div><strong>Fecha:</strong> {{ tx.fecha.strftime('%d/%m/%Y') if tx.fecha else '' }}</div>
+            </div>
+        </div>
+
+        <div class="grid-datos">
+            <div><strong>Cliente / Paciente:</strong> {{ cliente.nombre if cliente else 'Particular' }}</div>
+            <div><strong>Documento:</strong> {{ cliente.documento if (cliente and cliente.documento) else '-' }}</div>
+            <div><strong>Plan / Concepto:</strong> {{ nombre_plan or (cxc.concepto if cxc else tx.descripcion) }}</div>
+            <div><strong>Forma de Pago:</strong> {{ tx.metodo_pago or 'Efectivo' }}</div>
+        </div>
+
+        {% set mon = tx.moneda or 'PYG' %}
+        {% set simb = '₲' if mon == 'PYG' else ('US$' if mon == 'USD' else 'R$') %}
+        <div class="monto-destacado">
+            <strong>Monto Cobrado:</strong>
+            {% if mon == 'PYG' %}
+                {{ simb }} {{ "{:,.0f}".format(tx.monto or 0).replace(',', '.') }} (PYG)
+            {% else %}
+                {{ simb }} {{ "{:,.2f}".format(tx.monto or 0) }} ({{ mon }})
+                <div style="font-size: 13px; color: #444; margin-top: 4px;">
+                    Equivalente en Gs.: ₲ {{ "{:,.0f}".format(tx.equivalente_gs or ((tx.monto or 0) * (tx.cotizacion or 1))).replace(',', '.') }} (Cotización: {{ tx.cotizacion or 1 }})
+                </div>
+            {% endif %}
+            {% if (tx.descuento_aplicado or 0) > 0 %}
+                <div style="font-size: 13px; color: #333; margin-top: 4px;">
+                    Descuento aplicado: ₲ {{ "{:,.0f}".format(tx.descuento_aplicado or 0).replace(',', '.') }}
+                </div>
+            {% endif %}
+        </div>
+
+        {% if cuotas and cuotas|length > 0 %}
+        <h3 style="font-size: 15px; margin-bottom: 6px;">Detalle de Cuotas</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Cuota</th>
+                    <th>Vencimiento</th>
+                    <th class="num">Total</th>
+                    <th class="num">Pagado</th>
+                    <th class="num">Saldo</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ct in cuotas %}
+                <tr>
+                    <td>{{ ct.numero_cuota_str or ct.concepto }}</td>
+                    <td>{{ ct.fecha_vencimiento.strftime('%d/%m/%Y') if ct.fecha_vencimiento else '-' }}</td>
+                    <td class="num">₲ {{ "{:,.0f}".format(ct.monto or 0).replace(',', '.') }}</td>
+                    <td class="num">₲ {{ "{:,.0f}".format(ct.pagado or 0).replace(',', '.') }}</td>
+                    <td class="num">₲ {{ "{:,.0f}".format(ct.saldo or 0).replace(',', '.') }}</td>
+                    <td>{{ ct.estado }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <div class="pie">
+            Comprobante emitido para el cliente. Gracias por su preferencia.
+        </div>
+    </div>
+</body>
+</html>
