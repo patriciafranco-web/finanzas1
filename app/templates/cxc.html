@@ -138,6 +138,7 @@
                                     <tbody>
                                         {% for x in cuotas_grupo %}
                                         {% set saldo_x = x.saldo if (x.saldo is not none and x.estado != 'Cancelado') else ((x.monto or 0) - (x.pagado or 0)) %}
+                                        {% set cobros_tx = x.pagos | selectattr('tipo', 'equalto', 'Ingreso') | rejectattr('es_devolucion') | list %}
                                         <tr>
                                             <td>{{ x.fecha_emision.strftime('%d/%m/%Y') if x.fecha_emision else '-' }}</td>
                                             <td class="fw-bold text-dark">{{ x.concepto }}</td>
@@ -186,7 +187,30 @@
                                                             {% endif %}
                                                         </li>
 
-                                                        <!-- 2. Devolver pago -->
+                                                        <!-- 2. Imprimir recibo (ticket) -->
+                                                        {% if cobros_tx | length == 1 %}
+                                                        <li>
+                                                            <a class="dropdown-item text-primary fw-bold" href="{{ url_for('main.recibo_cobro', transaccion_id=cobros_tx[0].id) }}" target="_blank">
+                                                                <i class="fa-solid fa-print me-1"></i> Imprimir recibo
+                                                            </a>
+                                                        </li>
+                                                        {% elif cobros_tx | length > 1 %}
+                                                            {% for p_rec in cobros_tx %}
+                                                            <li>
+                                                                <a class="dropdown-item text-primary" href="{{ url_for('main.recibo_cobro', transaccion_id=p_rec.id) }}" target="_blank">
+                                                                    <i class="fa-solid fa-print me-1"></i> Recibo {{ p_rec.fecha.strftime('%d/%m') }} ({{ p_rec.moneda }} {{ "{:,.2f}".format(p_rec.monto) if p_rec.moneda != 'PYG' else "{:,.0f}".format(p_rec.monto).replace(',', '.') }})
+                                                                </a>
+                                                            </li>
+                                                            {% endfor %}
+                                                        {% else %}
+                                                        <li>
+                                                            <span class="dropdown-item text-muted disabled">
+                                                                <i class="fa-solid fa-print me-1"></i> Imprimir recibo
+                                                            </span>
+                                                        </li>
+                                                        {% endif %}
+
+                                                        <!-- 3. Devolver pago -->
                                                         <li>
                                                             {% if x.estado in ('Parcial', 'Pagado') and (x.pagado or 0) > 0 %}
                                                             <button class="dropdown-item text-warning text-dark" type="button"
@@ -200,7 +224,7 @@
                                                             {% endif %}
                                                         </li>
 
-                                                        <!-- 3. Cancelar -->
+                                                        <!-- 4. Cancelar -->
                                                         <li>
                                                             {% if x.estado == 'Pendiente' and (x.pagado or 0) == 0 %}
                                                             <button class="dropdown-item text-danger" type="button"
