@@ -1565,6 +1565,60 @@ def excluir_venta(id):
 # 3. CUENTAS POR COBRAR Y RECIBO DE COBRO (Páginas 26 a 33)
 # ==============================================================================
 
+@bp.route('/recibo-venta/<int:venta_id>')
+@login_required
+def recibo_venta(venta_id):
+    venta = Venta.query.get_or_404(venta_id)
+    cliente = venta.cliente
+    nombre_plan = venta.plan_nombre_historico or (venta.paquete.nombre if venta.paquete else 'Venta General')
+    cuotas = (
+        CuentaPorCobrar.query
+        .filter_by(venta_id=venta.id)
+        .order_by(CuentaPorCobrar.fecha_vencimiento.asc(), CuentaPorCobrar.id.asc())
+        .all()
+    )
+
+    tx = (
+        Transaccion.query
+        .filter_by(venta_id=venta.id, tipo='Ingreso', es_devolucion=False)
+        .order_by(Transaccion.fecha.desc(), Transaccion.id.desc())
+        .first()
+    )
+
+    if not tx and cuotas:
+        cxc_ids = [c.id for c in cuotas]
+        tx = (
+            Transaccion.query
+            .filter(Transaccion.cxc_id.in_(cxc_ids), Transaccion.tipo == 'Ingreso', Transaccion.es_devolucion.is_(False))
+            .order_by(Transaccion.fecha.desc(), Transaccion.id.desc())
+            .first()
+        )
+
+    if not tx:
+        class ComprobanteVenta:
+            pass
+        tx = ComprobanteVenta()
+        tx.id = venta.id
+        tx.fecha = venta.fecha
+        tx.moneda = 'PYG'
+        tx.monto = venta.total or 0.0
+        tx.cotizacion = 1.0
+        tx.equivalente_gs = venta.total or 0.0
+        tx.descuento_aplicado = venta.descuento or 0.0
+        tx.metodo_pago = venta.forma_pago or '-'
+
+    cxc = CuentaPorCobrar.query.get(tx.cxc_id) if getattr(tx, 'cxc_id', None) else (cuotas[0] if cuotas else None)
+
+    return render_template(
+        'recibo_cobro.html',
+        tx=tx,
+        cxc=cxc,
+        cliente=cliente,
+        venta=venta,
+        cuotas=cuotas,
+        nombre_plan=nombre_plan
+    )
+
 @bp.route('/recibo-cobro/<int:transaccion_id>')
 @login_required
 def recibo_cobro(transaccion_id):
