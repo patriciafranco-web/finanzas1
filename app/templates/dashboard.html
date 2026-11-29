@@ -103,7 +103,7 @@
     </div>
 </form>
 
-<!-- Tabla Transacciones (Pág. 6: Monto y Saldo siempre en la moneda de la cuenta) -->
+<!-- Tabla Transacciones (Monto y Saldo siempre en la moneda de la cuenta) -->
 <div class="card shadow-sm">
     <div class="card-body p-0 table-responsive">
         <table class="table table-hover mb-0 align-middle">
@@ -155,13 +155,95 @@
                             {{ simb }} {{ "{:,.2f}".format(t.saldo_resultante or 0) }}
                         {% endif %}
                     </td>
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal" data-bs-target="#modalEditarTx{{ t.id }}" title="Editar lanzamiento">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
                         {% set msg_confirm = '¿Eliminar esta transacción? Si proviene de un cobro (CxC) o pago (CxP), el título volverá a quedar Pendiente y se revertirá el saldo de la cuenta.' %}
                         <form action="{{ url_for('main.eliminar_transaccion', id=t.id) }}" method="POST" class="d-inline" onsubmit="return confirm('{{ msg_confirm }}');">
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir transacción"><i class="fa-solid fa-trash"></i></button>
                         </form>
                     </td>
                 </tr>
+
+                <!-- Modal Editar Transacción -->
+                <div class="modal fade" id="modalEditarTx{{ t.id }}" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form action="{{ url_for('main.editar_transaccion', id=t.id) }}" method="POST">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Editar Lanzamiento #{{ t.id }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label">Tipo</label>
+                                        <select class="form-select" name="tipo">
+                                            <option value="Ingreso" {% if t.tipo == 'Ingreso' %}selected{% endif %}>Ingreso</option>
+                                            <option value="Salida" {% if t.tipo == 'Salida' %}selected{% endif %}>Salida</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Descripción</label>
+                                        <input type="text" class="form-control" name="descripcion" value="{{ t.descripcion }}" required>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Monto ({{ mon_cta }})</label>
+                                            {% if mon_cta == 'PYG' %}
+                                            <input type="text" class="form-control" name="monto" value="{{ '{:,.0f}'.format(t.monto or 0).replace(',', '.') }}" required>
+                                            {% else %}
+                                            <input type="number" step="any" class="form-control" name="monto" value="{{ t.monto or 0 }}" required>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Fecha</label>
+                                            <input type="date" class="form-control" name="fecha" value="{{ t.fecha.strftime('%Y-%m-%d') if t.fecha else hoy_str }}" required>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Método de Pago</label>
+                                            <select class="form-select" name="metodo_pago">
+                                                <option value="Efectivo" {% if t.metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
+                                                <option value="Transferencia" {% if t.metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia</option>
+                                                <option value="Tarjeta" {% if t.metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
+                                                <option value="POS" {% if t.metodo_pago == 'POS' %}selected{% endif %}>POS</option>
+                                                <option value="PIX" {% if t.metodo_pago == 'PIX' %}selected{% endif %}>PIX</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label">Categoría</label>
+                                            <select class="form-select" name="categoria_id">
+                                                <option value="">Sin categoría</option>
+                                                {% for cat in categorias %}
+                                                <option value="{{ cat.id }}" {% if t.categoria_id == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Centro de Costo</label>
+                                        <select class="form-select" name="centro_costo_id">
+                                            <option value="">Sin centro de costo</option>
+                                            {% for cc in centros_costo %}
+                                            <option value="{{ cc.id }}" {% if t.centro_costo_id == cc.id %}selected{% endif %}>{{ cc.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="mb-0">
+                                        <label class="form-label">Observación</label>
+                                        <input type="text" class="form-control" name="observacion" value="{{ t.observacion or '' }}">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
                 {% else %}
                 <tr><td colspan="9" class="text-center py-4 text-muted">No hay transacciones registradas.</td></tr>
                 {% endfor %}
@@ -170,7 +252,7 @@
     </div>
 </div>
 
-<!-- MODAL NUEVA TRANSACCIÓN (Pág. 4: La moneda define las cuentas) -->
+<!-- MODAL NUEVA TRANSACCIÓN -->
 <div class="modal fade" id="modalTransaccion" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -275,7 +357,7 @@
     </div>
 </div>
 
-<!-- MODAL TRANSFERENCIA ENTRE CUENTAS (Pág. 5: Con cambio de moneda y cálculo de 3 valores) -->
+<!-- MODAL TRANSFERENCIA ENTRE CUENTAS -->
 <div class="modal fade" id="modalTransferencia" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -332,7 +414,7 @@
     </div>
 </div>
 
-<!-- MODAL IMPORTAR TRANSACCIONES CON VISTA PREVIA (Pág. 9) -->
+<!-- MODAL IMPORTAR TRANSACCIONES CON VISTA PREVIA -->
 <div class="modal fade" id="modalImportar" tabindex="-1">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
@@ -350,13 +432,12 @@
                         </a>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Seleccionar archivo (.csv)</label>
-                        <input type="file" class="form-control" name="archivo" id="inputArchivoImportar" accept=".csv,.txt" required onchange="previsualizarArchivoImportacion()">
+                        <label class="form-label fw-bold">Seleccionar archivo (.csv o .xlsx)</label>
+                        <input type="file" class="form-control" name="archivo" id="inputArchivoImportar" accept=".csv,.txt,.xlsx" required onchange="previsualizarArchivoImportacion()">
                     </div>
 
                     <div id="alertaErrorPlantilla" class="alert alert-danger py-2 small" style="display:none;"></div>
 
-                    <!-- Vista previa fila por fila -->
                     <div id="contenedorPreviewImportar" style="display:none;">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                             <div>
