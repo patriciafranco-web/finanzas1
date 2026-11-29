@@ -1,5 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+    .tabla-ventas-ajustada th,
+    .tabla-ventas-ajustada td {
+        padding: 0.45rem 0.4rem !important;
+        font-size: 0.8rem !important;
+        vertical-align: middle;
+    }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h2>Módulo de Ventas de Planes y Paquetes</h2>
@@ -15,7 +24,7 @@
     </div>
 </div>
 
-<!-- Barra de Filtros (Pág. 15: Paciente, Plan, Forma de pago, Cuenta, Desde/Hasta y Limpiar) -->
+<!-- Barra de Filtros -->
 <form method="GET" action="{{ url_for('main.ventas_vista') }}" class="card shadow-sm mb-3 p-3 bg-light" id="ventasFilterForm">
     <div class="row g-2 align-items-center">
         <div class="col-md-3">
@@ -71,99 +80,97 @@
     </div>
 </form>
 
-<!-- TABLA PRINCIPAL DE 12 COLUMNAS + ACCIONES (Págs. 13 y 14) -->
+<!-- TABLA PRINCIPAL DE VENTAS (Sin barra horizontal molesta) -->
 <div class="card shadow-sm">
     <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Cliente / Paciente</th>
-                        <th>Plan</th>
-                        <th class="text-center">Cuotas</th>
-                        <th class="text-end">Total</th>
-                        <th class="text-end">Costo</th>
-                        <th class="text-end">Pagado</th>
-                        <th class="text-end">Saldo</th>
-                        <th class="text-end">Margen</th>
-                        <th class="text-center">Estado</th>
-                        <th>Forma de pago</th>
-                        <th>Cuenta</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for v in ventas %}
-                    <tr>
-                        <td>{{ v.fecha.strftime('%d/%m/%Y') if v.fecha else '-' }}</td>
-                        <td class="fw-bold">{{ v.cliente.nombre if v.cliente else 'Particular' }}</td>
-                        <td>
-                            <span class="badge bg-info text-dark">
-                                {{ v.plan_nombre_historico or (v.paquete.nombre if v.paquete else 'Venta General') }}
-                            </span>
-                        </td>
-                        <td class="text-center fw-bold">{{ v.progreso_cuotas }}</td>
-                        <td class="text-end fw-bold">₲ {{ "{:,.0f}".format(v.total or 0).replace(',', '.') }}</td>
-                        <td class="text-end">₲ {{ "{:,.0f}".format(v.costo_servicios or 0).replace(',', '.') }}</td>
-                        <td class="text-end text-success fw-bold">₲ {{ "{:,.0f}".format(v.pagado or 0).replace(',', '.') }}</td>
-                        <td class="text-end {% if (v.saldo or 0) > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold">
-                            ₲ {{ "{:,.0f}".format(v.saldo or 0).replace(',', '.') }}
-                        </td>
-                        <td class="text-end text-primary fw-bold">₲ {{ "{:,.0f}".format(v.ganancia_plan or 0).replace(',', '.') }}</td>
-                        <td class="text-center">
-                            {% if v.estado in ('Pagado', 'Pagada') %}
-                                <span class="badge bg-success">Pagado</span>
-                            {% elif v.estado == 'Parcial' %}
-                                <span class="badge bg-info text-dark">Parcial</span>
-                            {% elif v.estado in ('Cancelada', 'Cancelado') %}
-                                <span class="badge bg-secondary">Cancelada</span>
-                            {% else %}
-                                <span class="badge bg-warning text-dark">Pendiente</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ v.forma_pago or 'Cuotas (CxC)' }}</td>
-                        <td>{{ v.cuenta_nombre or '-' }}</td>
-                        <td class="text-center">
-                            <div class="dropdown">
-                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                    Acciones
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li>
-                                        <button class="dropdown-item text-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalDetallesVenta{{ v.id }}">
-                                            <i class="fa-solid fa-eye me-1"></i> Ver detalles
-                                        </button>
-                                    </li>
-                                    {% if v.estado not in ('Pagado', 'Pagada', 'Cancelada') %}
-                                    <li>
-                                        <a class="dropdown-item text-success" href="{{ url_for('main.cxc_vista', q=v.cliente.nombre if v.cliente else '') }}">
-                                            <i class="fa-solid fa-cash-register me-1"></i> Cobrar cuota en CxC
-                                        </a>
-                                    </li>
-                                    {% endif %}
-                                    {% if v.estado != 'Cancelada' %}
-                                    <li>
-                                        <form action="{{ url_for('main.cancelar_venta', id=v.id) }}" method="POST" onsubmit="return confirm('¿Desea cancelar esta venta y anular sus cuotas pendientes en CxC?');">
-                                            <button type="submit" class="dropdown-item text-warning"><i class="fa-solid fa-ban me-1"></i> Cancelar venta</button>
-                                        </form>
-                                    </li>
-                                    {% endif %}
-                                    <li>
-                                        <form action="{{ url_for('main.excluir_venta', id=v.id) }}" method="POST" onsubmit="return confirm('¿Está seguro de que desea excluir esta venta? Esta acción no se puede deshacer.');">
-                                            <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-trash me-1"></i> Excluir</button>
-                                        </form>
-                                    </li>
-                                </ul>
-                            </div>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr><td colspan="13" class="text-center py-4 text-muted">Ninguna venta coincide con los filtros.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        <table class="table table-hover mb-0 align-middle tabla-ventas-ajustada w-100">
+            <thead class="table-light">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Cliente / Paciente</th>
+                    <th>Plan</th>
+                    <th class="text-center">Cuotas</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Costo</th>
+                    <th class="text-end">Pagado</th>
+                    <th class="text-end">Saldo</th>
+                    <th class="text-end">Margen</th>
+                    <th class="text-center">Estado</th>
+                    <th>Forma pago</th>
+                    <th>Cuenta</th>
+                    <th class="text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in ventas %}
+                <tr>
+                    <td class="text-nowrap">{{ v.fecha.strftime('%d/%m/%Y') if v.fecha else '-' }}</td>
+                    <td class="fw-bold">{{ v.cliente.nombre if v.cliente else 'Particular' }}</td>
+                    <td>
+                        <span class="badge bg-info text-dark">
+                            {{ v.plan_nombre_historico or (v.paquete.nombre if v.paquete else 'Venta General') }}
+                        </span>
+                    </td>
+                    <td class="text-center fw-bold text-nowrap">{{ v.progreso_cuotas }}</td>
+                    <td class="text-end fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.total or 0).replace(',', '.') }}</td>
+                    <td class="text-end text-nowrap">₲ {{ "{:,.0f}".format(v.costo_servicios or 0).replace(',', '.') }}</td>
+                    <td class="text-end text-success fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.pagado or 0).replace(',', '.') }}</td>
+                    <td class="text-end {% if (v.saldo or 0) > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold text-nowrap">
+                        ₲ {{ "{:,.0f}".format(v.saldo or 0).replace(',', '.') }}
+                    </td>
+                    <td class="text-end text-primary fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.ganancia_plan or 0).replace(',', '.') }}</td>
+                    <td class="text-center">
+                        {% if v.estado in ('Pagado', 'Pagada') %}
+                            <span class="badge bg-success">Pagado</span>
+                        {% elif v.estado == 'Parcial' %}
+                            <span class="badge bg-info text-dark">Parcial</span>
+                        {% elif v.estado in ('Cancelada', 'Cancelado') %}
+                            <span class="badge bg-secondary">Cancelada</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Pendiente</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ v.forma_pago or 'Cuotas (CxC)' }}</td>
+                    <td>{{ v.cuenta_nombre or '-' }}</td>
+                    <td class="text-center text-nowrap">
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle py-0 px-2" type="button" data-bs-toggle="dropdown">
+                                Acciones
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <button class="dropdown-item text-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalDetallesVenta{{ v.id }}">
+                                        <i class="fa-solid fa-eye me-1"></i> Ver detalles
+                                    </button>
+                                </li>
+                                {% if v.estado not in ('Pagado', 'Pagada', 'Cancelada') %}
+                                <li>
+                                    <a class="dropdown-item text-success" href="{{ url_for('main.cxc_vista', q=v.cliente.nombre if v.cliente else '') }}">
+                                        <i class="fa-solid fa-cash-register me-1"></i> Cobrar cuota en CxC
+                                    </a>
+                                </li>
+                                {% endif %}
+                                {% if v.estado != 'Cancelada' %}
+                                <li>
+                                    <form action="{{ url_for('main.cancelar_venta', id=v.id) }}" method="POST" onsubmit="return confirm('¿Desea cancelar esta venta y anular sus cuotas pendientes en CxC?');">
+                                        <button type="submit" class="dropdown-item text-warning"><i class="fa-solid fa-ban me-1"></i> Cancelar venta</button>
+                                    </form>
+                                </li>
+                                {% endif %}
+                                <li>
+                                    <form action="{{ url_for('main.excluir_venta', id=v.id) }}" method="POST" onsubmit="return confirm('¿Está seguro de que desea excluir esta venta? Esta acción no se puede deshacer.');">
+                                        <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-trash me-1"></i> Excluir</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="13" class="text-center py-4 text-muted">Ninguna venta coincide con los filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -247,7 +254,7 @@
 </div>
 {% endfor %}
 
-<!-- Modal Registrar Venta (Págs. 16 y 17: Sin Cuenta de Ingreso y Sin Costo Fijo por Plan) -->
+<!-- Modal Registrar Venta -->
 <div class="modal fade" id="modalVenta" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
@@ -336,14 +343,12 @@
                                 </div>
                             </div>
 
-                            <!-- Pág. 16: Texto informativo sin selector de Cuenta de Ingreso -->
                             <div class="card bg-light border p-3 mb-2">
                                 <h6 class="fw-bold text-secondary mb-1"><i class="fas fa-calendar-alt me-1"></i> Cuotas generadas en Cuentas por Cobrar (CxC)</h6>
                                 <p class="text-muted small mb-0">La cuenta y la moneda se eligen al cobrar cada cuota en Cuentas por Cobrar.</p>
                             </div>
                         </div>
 
-                        <!-- Columna Derecha: Resultado de la Venta sin Costo Fijo por Plan (Pág. 17) -->
                         <div class="col-md-5">
                             <div class="card shadow-sm border bg-light h-100">
                                 <div class="card-header bg-white fw-bold text-dark">
