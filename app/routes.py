@@ -1562,8 +1562,45 @@ def excluir_venta(id):
     return redirect(url_for('main.ventas_vista'))
 
 # ==============================================================================
-# 3. CUENTAS POR COBRAR (Páginas 26 a 33)
+# 3. CUENTAS POR COBRAR Y RECIBO DE COBRO (Páginas 26 a 33)
 # ==============================================================================
+
+@bp.route('/recibo-cobro/<int:transaccion_id>')
+@login_required
+def recibo_cobro(transaccion_id):
+    tx = Transaccion.query.get_or_404(transaccion_id)
+    cxc = CuentaPorCobrar.query.get(tx.cxc_id) if tx.cxc_id else None
+    cliente = tx.cliente or (cxc.cliente if cxc else None)
+
+    venta = None
+    cuotas = []
+    nombre_plan = None
+
+    if cxc and cxc.venta_id:
+        venta = Venta.query.get(cxc.venta_id)
+    elif tx.venta_id:
+        venta = Venta.query.get(tx.venta_id)
+
+    if venta:
+        nombre_plan = venta.plan_nombre_historico or (venta.paquete.nombre if venta.paquete else None)
+        cuotas = (
+            CuentaPorCobrar.query
+            .filter_by(venta_id=venta.id)
+            .order_by(CuentaPorCobrar.fecha_vencimiento.asc(), CuentaPorCobrar.id.asc())
+            .all()
+        )
+    elif cxc and '-' in (cxc.concepto or '') and '(Venta #' in (cxc.concepto or ''):
+        nombre_plan = cxc.concepto.split('-', 1)[1].split('(Venta #')[0].strip()
+
+    return render_template(
+        'recibo_cobro.html',
+        tx=tx,
+        cxc=cxc,
+        cliente=cliente,
+        venta=venta,
+        cuotas=cuotas,
+        nombre_plan=nombre_plan
+    )
 
 @bp.route('/cuentas-por-cobrar')
 @login_required
@@ -1749,7 +1786,7 @@ def registrar_cobro_avanzado():
 
         cxc.descuento = (cxc.descuento or 0.0) + descuento
 
-        db.session.add(Transaccion(
+        tx_cobro = Transaccion(
             descripcion=f"Cobro avanzado: {cxc.concepto}",
             tipo='Ingreso',
             moneda=cuenta.moneda,
@@ -1767,11 +1804,12 @@ def registrar_cobro_avanzado():
             fecha=fecha_cobro,
             observacion=f"Moneda: {moneda_cobro} | Monto: {monto_recibido} | Cotización: {cotizacion} | Equiv. Gs.: {equivalente_gs:,.0f} | Desc.: {descuento} ({motivo_descuento})",
             usuario=current_user.username
-        ))
+        )
+        db.session.add(tx_cobro)
         db.session.flush()
         recalcular_estado_cxc_y_venta(cxc)
         db.session.commit()
-        flash('Cobro registrado correctamente. Se actualizaron Cuentas por Cobrar, Ventas y Finanzas.', 'success')
+        return redirect(url_for('main.recibo_cobro', transaccion_id=tx_cobro.id))
     
     return redirect(url_for('main.cxc_vista'))
 
@@ -2764,4 +2802,3 @@ def reparar_datos_historicos():
     db.session.commit()
     flash(f'Datos reparados: {eliminadas} transacción(es) de prueba eliminada(s) y {cuotas_corregidas} fecha(s) de vencimiento escalonada(s) corregida(s).', 'success')
     return redirect(url_for('main.cxc_vista'))
-
