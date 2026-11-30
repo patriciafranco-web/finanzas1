@@ -1262,6 +1262,7 @@ def ventas_vista():
                            servicios=servicios, 
                            paquetes=paquetes, 
                            cuentas=cuentas,
+                           hoy_str=date.today().strftime('%Y-%m-%d'),
                            selected_q=q,
                            selected_paquete=paquete_id,
                            selected_forma_pago=forma_pago,
@@ -1655,6 +1656,91 @@ def recibo_cobro(transaccion_id):
         cuotas=cuotas,
         nombre_plan=nombre_plan
     )
+
+@bp.route('/registrar-cobro-venta', methods=['POST'])
+@login_required
+def registrar_cobro_venta():
+    cxc_id = request.form.get('cxc_id', type=int)
+    moneda_cobro = request.form.get('moneda_cobro', 'PYG')
+    cotizacion = limpiar_monto(request.form.get('cotizacion') or 1.0)
+    monto_recibido = limpiar_monto(request.form.get('monto_recibido') or 0.0)
+    descuento = limpiar_monto(request.form.get('descuento') or 0.0)
+    motivo_descuento = request.form.get('motivo_descuento', '')
+    forma_cobro = request.form.get('forma_cobro', 'Efectivo')
+    cuenta_id = request.form.get('cuenta_id', type=int)
+    fecha_str = request.form.get('fecha_cobro')
+    fecha_cobro = datetime.strptime(fecha_str, '%Y-%m-%d') if fecha_str else datetime.utcnow()
+
+    cxc = CuentaPorCobrar.query.get_or_404(cxc_id)
+    if not cuenta_id:
+        flash('Debe elegir una cuenta para registrar el cobro.', 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    cuenta = Cuenta.query.get_or_404(cuenta_id)
+    if cuenta.moneda != moneda_cobro:
+        flash(f'La cuenta "{cuenta.nombre}" es en {cuenta.moneda} y no coincide con la moneda del cobro ({moneda_cobro}).', 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    msg_bloq = verificar_bloqueo_fecha(fecha_cobro, cuenta.id)
+    if msg_bloq:
+        flash(msg_bloq, 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    if moneda_cobro == 'PYG' or cotizacion <= 0:
+        cotizacion = 1.0
+
+    saldo_actual_cuota = cxc.saldo if (cxc.saldo is not None and cxc.saldo > 0) else ((cxc.monto or 0.0) - (cxc.pagado or 0.0) - (cxc.descuento or 0.0))
+    saldo_neto_exigido = max(0.0, saldo_actual_cuota - descuento)
+
+    if moneda_cobro == 'PYG':
+        equivalente_gs = monto_recibido
+    else:
+        monto_sugerido = round(saldo_neto_exigido / cotizacion, 2)
+        if abs(monto_recibido - monto_sugerido) <= 0.02:
+            equivalente_gs = saldo_neto_exigido
+        else:
+            equivalente_gs = round(monto_recibido * cotizacion, 0)
+
+    if equivalente_gs > (saldo_neto_exigido + 10):
+        flash(f'El monto ingresado equivale a ₲ {equivalente_gs:,.0f} y supera el saldo de la cuota (₲ {saldo_neto_exigido:,.0f}).', 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    if equivalente_gs > 0:
+        nombre_plan = None
+        if cxc.venta:
+            nombre_plan = cxc.venta.plan_nombre_historico or (cxc.venta.paquete.nombre if cxc.venta.paquete else None)
+        if not nombre_plan and '-' in cxc.concepto and '(Venta #' in cxc.concepto:
+            nombre_plan = cxc.concepto.split('-', 1)[1].split('(Venta #')[0].strip()
+        cat_plan_id = obtener_o_crear_categoria_plan(nombre_plan or 'Cobro de Cuotas')
+
+        cxc.descuento = (cxc.descuento or 0.0) + descuento
+
+        tx_cobro = Transaccion(
+            descripcion=f"Cobro avanzado: {cxc.concepto}",
+            tipo='Ingreso',
+            moneda=cuenta.moneda,
+            monto=monto_recibido,
+            cotizacion=cotizacion,
+            equivalente_gs=equivalente_gs,
+            descuento_aplicado=descuento,
+            cuenta_id=cuenta.id,
+            categoria_id=cat_plan_id,
+            cliente_id=cxc.cliente_id,
+            cxc_id=cxc.id,
+            venta_id=cxc.venta_id,
+            metodo_pago=forma_cobro,
+            conciliado=False,
+            fecha=fecha_cobro,
+            observacion=f"Moneda: {moneda_cobro} | Monto: {monto_recibido} | Cotización: {cotizacion} | Equiv. Gs.: {equivalente_gs:,.0f} | Desc.: {descuento} ({motivo_descuento})",
+            usuario=current_user.username
+        )
+        db.session.add(tx_cobro)
+        db.session.flush()
+        recalcular_estado_cxc_y_venta(cxc)
+        db.session.commit()
+        return redirect(url_for('main.recibo_cobro', transaccion_id=tx_cobro.id))
+
+    return redirect(url_for('main.ventas_vista'))
 
 @bp.route('/cuentas-por-cobrar')
 @login_required
