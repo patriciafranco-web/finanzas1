@@ -12,7 +12,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h2>Módulo de Ventas de Planes y Paquetes</h2>
-        <p class="text-muted mb-0">Registro de ventas, formas de pago, cuotas automáticas en CxC y análisis de márgenes</p>
+        <p class="text-muted mb-0">Registro de ventas, formas de pago, cobro de cuotas y recibos para el cliente</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ url_for('main.exportar_ventas_excel', q=selected_q, paquete_id=selected_paquete or '', forma_pago=selected_forma_pago or '', cuenta_nombre=selected_cuenta_nombre or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success fw-bold">
@@ -80,7 +80,7 @@
     </div>
 </form>
 
-<!-- TABLA PRINCIPAL DE VENTAS (Sin barra horizontal molesta) -->
+<!-- TABLA PRINCIPAL DE VENTAS -->
 <div class="card shadow-sm">
     <div class="card-body p-0">
         <table class="table table-hover mb-0 align-middle tabla-ventas-ajustada w-100">
@@ -91,10 +91,14 @@
                     <th>Plan</th>
                     <th class="text-center">Cuotas</th>
                     <th class="text-end">Total</th>
+                    {% if current_user.username.lower() != 'recepcion' %}
                     <th class="text-end">Costo</th>
+                    {% endif %}
                     <th class="text-end">Pagado</th>
                     <th class="text-end">Saldo</th>
+                    {% if current_user.username.lower() != 'recepcion' %}
                     <th class="text-end">Margen</th>
+                    {% endif %}
                     <th class="text-center">Estado</th>
                     <th>Forma pago</th>
                     <th>Cuenta</th>
@@ -103,6 +107,7 @@
             </thead>
             <tbody>
                 {% for v in ventas %}
+                {% set cuotas_pend_v = v.cuotas_cxc | selectattr('estado', 'in', ['Pendiente', 'Parcial']) | list %}
                 <tr>
                     <td class="text-nowrap">{{ v.fecha.strftime('%d/%m/%Y') if v.fecha else '-' }}</td>
                     <td class="fw-bold">{{ v.cliente.nombre if v.cliente else 'Particular' }}</td>
@@ -113,12 +118,16 @@
                     </td>
                     <td class="text-center fw-bold text-nowrap">{{ v.progreso_cuotas }}</td>
                     <td class="text-end fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.total or 0).replace(',', '.') }}</td>
+                    {% if current_user.username.lower() != 'recepcion' %}
                     <td class="text-end text-nowrap">₲ {{ "{:,.0f}".format(v.costo_servicios or 0).replace(',', '.') }}</td>
+                    {% endif %}
                     <td class="text-end text-success fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.pagado or 0).replace(',', '.') }}</td>
                     <td class="text-end {% if (v.saldo or 0) > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold text-nowrap">
                         ₲ {{ "{:,.0f}".format(v.saldo or 0).replace(',', '.') }}
                     </td>
+                    {% if current_user.username.lower() != 'recepcion' %}
                     <td class="text-end text-primary fw-bold text-nowrap">₲ {{ "{:,.0f}".format(v.ganancia_plan or 0).replace(',', '.') }}</td>
+                    {% endif %}
                     <td class="text-center">
                         {% if v.estado in ('Pagado', 'Pagada') %}
                             <span class="badge bg-success">Pagado</span>
@@ -148,11 +157,12 @@
                                         <i class="fa-solid fa-print me-1"></i> Imprimir recibo
                                     </a>
                                 </li>
-                                {% if v.estado not in ('Pagado', 'Pagada', 'Cancelada') %}
+                                {% if v.estado not in ('Pagado', 'Pagada', 'Cancelada') and cuotas_pend_v|length > 0 %}
                                 <li>
-                                    <a class="dropdown-item text-success" href="{{ url_for('main.cxc_vista', q=v.cliente.nombre if v.cliente else '') }}">
-                                        <i class="fa-solid fa-cash-register me-1"></i> Cobrar cuota en CxC
-                                    </a>
+                                    <button class="dropdown-item text-success fw-bold" type="button"
+                                            data-bs-toggle="modal" data-bs-target="#modalCobrarVenta{{ v.id }}">
+                                        <i class="fa-solid fa-hand-holding-dollar me-1"></i> Cobrar cuota
+                                    </button>
                                 </li>
                                 {% endif %}
                                 {% if v.estado != 'Cancelada' %}
@@ -179,6 +189,95 @@
     </div>
 </div>
 
+<!-- MODALES DE COBRAR CUOTA DESDE VENTAS -->
+{% for v in ventas %}
+{% set cuotas_pend_v = v.cuotas_cxc | selectattr('estado', 'in', ['Pendiente', 'Parcial']) | list %}
+{% if cuotas_pend_v|length > 0 %}
+<div class="modal fade" id="modalCobrarVenta{{ v.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form action="{{ url_for('main.registrar_cobro_venta') }}" method="POST">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold"><i class="fas fa-hand-holding-usd me-2"></i> Cobrar Cuota - Venta #{{ v.id }} ({{ v.cliente.nombre if v.cliente else 'Particular' }})</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Cuota pendiente a cobrar</label>
+                        <select class="form-select" name="cxc_id" id="selCuotaVenta{{ v.id }}" onchange="sincronizarCuotaVenta({{ v.id }})" required>
+                            {% for cp in cuotas_pend_v %}
+                            {% set s_cp = cp.saldo if (cp.saldo is not none and cp.saldo > 0) else ((cp.monto or 0) - (cp.pagado or 0)) %}
+                            <option value="{{ cp.id }}" data-saldo="{{ s_cp|round(0)|int }}">
+                                {{ cp.numero_cuota_str or cp.concepto }} — Venc.: {{ cp.fecha_vencimiento.strftime('%d/%m/%Y') if cp.fecha_vencimiento else '-' }} — Saldo: ₲ {{ "{:,.0f}".format(s_cp).replace(',', '.') }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    {% set primera_cp = cuotas_pend_v[0] %}
+                    {% set primer_saldo = primera_cp.saldo if (primera_cp.saldo is not none and primera_cp.saldo > 0) else ((primera_cp.monto or 0) - (primera_cp.pagado or 0)) %}
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Fecha del cobro</label>
+                            <input type="date" class="form-control" name="fecha_cobro" value="{{ hoy_str }}" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Moneda</label>
+                            <select class="form-select" name="moneda_cobro" id="monedaCobroVenta{{ v.id }}" onchange="cambiarMonedaCobroVenta({{ v.id }})">
+                                <option value="PYG">PYG (₲)</option>
+                                <option value="USD">USD (US$)</option>
+                                <option value="BRL">BRL (R$)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Cotización</label>
+                            <input type="number" step="any" class="form-control" name="cotizacion" id="cotCobroVenta{{ v.id }}" value="1" readonly oninput="recalcularMontoVenta({{ v.id }})">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold" id="lblMontoVenta{{ v.id }}">Monto recibido (₲)</label>
+                            <input type="number" step="any" class="form-control" name="monto_recibido" id="montoCobroVenta{{ v.id }}" value="{{ primer_saldo|round(0)|int }}" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Descuento (₲ - Opcional)</label>
+                            <input type="number" step="any" class="form-control" name="descuento" id="descCobroVenta{{ v.id }}" value="0" min="0" oninput="recalcularMontoVenta({{ v.id }})">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Forma de cobro</label>
+                            <select class="form-select" name="forma_cobro" required>
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Transferencia">Transferencia</option>
+                                <option value="Tarjeta">Tarjeta</option>
+                                <option value="POS">POS</option>
+                                <option value="PIX">PIX</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Cuenta</label>
+                            <select class="form-select" name="cuenta_id" id="cuentaCobroVenta{{ v.id }}" required>
+                                {% for c in cuentas %}
+                                <option value="{{ c.id }}" data-moneda="{{ c.moneda }}">{{ c.nombre }} ({{ c.moneda }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success fw-bold px-4">Confirmar Cobro e Imprimir</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
 <!-- MODALES DE DETALLES DE VENTA -->
 {% for v in ventas %}
 <div class="modal fade" id="modalDetallesVenta{{ v.id }}" tabindex="-1" aria-hidden="true">
@@ -204,6 +303,7 @@
 
                 <hr>
 
+                {% if current_user.username.lower() != 'recepcion' %}
                 <h6 class="fw-bold text-secondary mb-2">Resultado Financiero Guardado en la Venta</h6>
                 <div class="bg-light p-3 rounded mb-3">
                     <div class="d-flex justify-content-between mb-1"><span>Facturación:</span> <strong>₲ {{ "{:,.0f}".format(v.total or 0).replace(',', '.') }}</strong></div>
@@ -216,6 +316,7 @@
                         <span>₲ {{ "{:,.0f}".format(v.ganancia_plan or 0).replace(',', '.') }}</span>
                     </div>
                 </div>
+                {% endif %}
 
                 <h6 class="fw-bold text-secondary mb-2">Títulos Generados en Cuentas por Cobrar (CxC)</h6>
                 <div class="table-responsive">
@@ -353,7 +454,7 @@
 
                             <div class="card bg-light border p-3 mb-2">
                                 <h6 class="fw-bold text-secondary mb-1"><i class="fas fa-calendar-alt me-1"></i> Cuotas generadas en Cuentas por Cobrar (CxC)</h6>
-                                <p class="text-muted small mb-0">La cuenta y la moneda se eligen al cobrar cada cuota en Cuentas por Cobrar.</p>
+                                <p class="text-muted small mb-0">La cuenta y la moneda se eligen al cobrar cada cuota.</p>
                             </div>
                         </div>
 
@@ -367,6 +468,7 @@
                                         <span class="text-muted">Facturación:</span>
                                         <strong id="lblFacturacion">₲ 0</strong>
                                     </div>
+                                    {% if current_user.username.lower() != 'recepcion' %}
                                     <div class="d-flex justify-content-between mb-2 text-danger">
                                         <span>(-) IVA (precio ÷ 11):</span>
                                         <strong id="lblIva">₲ 0</strong>
@@ -385,9 +487,13 @@
                                         <h3 class="fw-bold mb-0" id="lblGananciaPlan">₲ 0</h3>
                                         <small id="lblPorcentajeMargen" class="opacity-75">0,0% del precio</small>
                                     </div>
-                                    <p class="text-muted small mt-3 mb-0">
-                                        <i class="fas fa-info-circle me-1"></i> Estos valores se guardan en la venta con el costo, el IVA y la tarifa de ese día.
-                                    </p>
+                                    {% else %}
+                                    <hr>
+                                    <div class="p-3 rounded bg-primary text-white text-center mt-3">
+                                        <small class="d-block opacity-75">Total a cobrar al cliente</small>
+                                        <h3 class="fw-bold mb-0" id="lblGananciaPlan">₲ 0</h3>
+                                    </div>
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>
@@ -403,6 +509,53 @@
 </div>
 
 <script>
+function sincronizarCuotaVenta(ventaId) {
+    const sel = document.getElementById(`selCuotaVenta${ventaId}`);
+    if (!sel) return;
+    const saldo = parseFloat(sel.options[sel.selectedIndex]?.getAttribute('data-saldo')) || 0;
+    const desc = parseFloat(document.getElementById(`descCobroVenta${ventaId}`)?.value) || 0;
+    const moneda = document.getElementById(`monedaCobroVenta${ventaId}`)?.value || 'PYG';
+    const cot = parseFloat(document.getElementById(`cotCobroVenta${ventaId}`)?.value) || 1;
+    const netoGs = Math.max(0, saldo - desc);
+    const inputMonto = document.getElementById(`montoCobroVenta${ventaId}`);
+    if (inputMonto) {
+        inputMonto.value = moneda === 'PYG' ? Math.round(netoGs) : (cot > 0 ? (netoGs / cot).toFixed(2) : 0);
+    }
+}
+
+function cambiarMonedaCobroVenta(ventaId) {
+    const moneda = document.getElementById(`monedaCobroVenta${ventaId}`).value;
+    const cotEl = document.getElementById(`cotCobroVenta${ventaId}`);
+    const lblEl = document.getElementById(`lblMontoVenta${ventaId}`);
+    const ctaEl = document.getElementById(`cuentaCobroVenta${ventaId}`);
+    const simb = {'PYG': '₲', 'USD': 'US$', 'BRL': 'R$'}[moneda] || moneda;
+    if (lblEl) lblEl.textContent = `Monto recibido (${simb})`;
+    if (moneda === 'PYG') {
+        cotEl.value = 1;
+        cotEl.readOnly = true;
+    } else {
+        cotEl.readOnly = false;
+        cotEl.value = moneda === 'USD' ? 7500 : 1400;
+    }
+    let primera = null;
+    Array.from(ctaEl.options).forEach(opt => {
+        if (opt.getAttribute('data-moneda') === moneda) {
+            opt.hidden = false;
+            opt.disabled = false;
+            if (!primera) primera = opt.value;
+        } else {
+            opt.hidden = true;
+            opt.disabled = true;
+        }
+    });
+    ctaEl.value = primera || '';
+    sincronizarCuotaVenta(ventaId);
+}
+
+function recalcularMontoVenta(ventaId) {
+    sincronizarCuotaVenta(ventaId);
+}
+
 function agregarServicioAvulso() {
     const contenedor = document.getElementById('contenedor-servicios-avulsos');
     const primeraFila = contenedor.querySelector('.service-row');
@@ -443,15 +596,34 @@ function actualizarDatosPaquete() {
     let gananciaPlan = Math.round(precioTotal - iva - tarifa - costoTotal);
     let porcMargen = precioTotal > 0 ? (gananciaPlan / precioTotal) * 100 : 0;
 
-    document.getElementById('lblFacturacion').innerText = '₲ ' + Math.round(precioTotal).toLocaleString('es-PY');
-    document.getElementById('lblIva').innerText = '₲ ' + iva.toLocaleString('es-PY');
-    document.getElementById('lblTarifa').innerText = '₲ ' + tarifa.toLocaleString('es-PY');
-    document.getElementById('lblCostoServicios').innerText = '₲ ' + Math.round(costoTotal).toLocaleString('es-PY');
-    document.getElementById('lblGananciaPlan').innerText = '₲ ' + gananciaPlan.toLocaleString('es-PY');
-    document.getElementById('lblPorcentajeMargen').innerText = porcMargen.toFixed(1).replace('.', ',') + '% del precio';
+    const lblFact = document.getElementById('lblFacturacion');
+    if (lblFact) lblFact.innerText = '₲ ' + Math.round(precioTotal).toLocaleString('es-PY');
+
+    const lblIva = document.getElementById('lblIva');
+    if (lblIva) lblIva.innerText = '₲ ' + iva.toLocaleString('es-PY');
+
+    const lblTar = document.getElementById('lblTarifa');
+    if (lblTar) lblTar.innerText = '₲ ' + tarifa.toLocaleString('es-PY');
+
+    const lblCos = document.getElementById('lblCostoServicios');
+    if (lblCos) lblCos.innerText = '₲ ' + Math.round(costoTotal).toLocaleString('es-PY');
+
+    const lblGan = document.getElementById('lblGananciaPlan');
+    const lblPorc = document.getElementById('lblPorcentajeMargen');
+    if (lblPorc) {
+        if (lblGan) lblGan.innerText = '₲ ' + gananciaPlan.toLocaleString('es-PY');
+        lblPorc.innerText = porcMargen.toFixed(1).replace('.', ',') + '% del precio';
+    } else if (lblGan) {
+        lblGan.innerText = '₲ ' + Math.round(precioTotal).toLocaleString('es-PY');
+    }
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll('[id^="monedaCobroVenta"]').forEach(sel => {
+        const vId = sel.id.replace('monedaCobroVenta', '');
+        cambiarMonedaCobroVenta(vId);
+    });
+
     const form = document.getElementById('ventasFilterForm');
     if (form) {
         form.querySelectorAll('select, input[type="date"]').forEach(function(el) {
