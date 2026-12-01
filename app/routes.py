@@ -1410,7 +1410,8 @@ def agregar_venta_completa():
     paquete_id = int(request.form.get('paquete_id')) if request.form.get('paquete_id') else None
     forma_pago = request.form.get('forma_pago', 'Cuotas (CxC)')
     num_cuotas = max(1, int(request.form.get('num_cuotas') or 1))
-    fecha_venta = datetime.utcnow()
+    fecha_str = request.form.get('fecha')
+    fecha_venta = datetime.strptime(fecha_str, '%Y-%m-%d') if fecha_str else datetime.utcnow()
 
     msg_bloq = verificar_bloqueo_fecha(fecha_venta, None)
     if msg_bloq:
@@ -1529,6 +1530,42 @@ def agregar_venta_completa():
         db.session.commit()
         flash(f'Venta #{venta.id} registrada exitosamente. Se generaron {num_cuotas} título(s) en Cuentas por Cobrar.', 'success')
         
+    return redirect(url_for('main.ventas_vista'))
+
+@bp.route('/editar-venta/<int:id>', methods=['POST'])
+@login_required
+def editar_venta(id):
+    v = Venta.query.get_or_404(id)
+    fecha_str = request.form.get('fecha')
+    if not fecha_str:
+        flash('Debe indicar una fecha válida para la venta.', 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    nueva_fecha = datetime.strptime(fecha_str, '%Y-%m-%d')
+    msg_bloq = verificar_bloqueo_fecha(nueva_fecha, None)
+    if msg_bloq:
+        flash(msg_bloq, 'danger')
+        return redirect(url_for('main.ventas_vista'))
+
+    v.fecha = nueva_fecha
+
+    cuotas_cxc = (
+        CuentaPorCobrar.query
+        .filter_by(venta_id=v.id)
+        .order_by(CuentaPorCobrar.id.asc())
+        .all()
+    )
+    for idx, cxc in enumerate(cuotas_cxc, start=1):
+        cxc.fecha_emision = nueva_fecha
+        if cxc.estado != 'Cancelado' and (cxc.pagado or 0) == 0:
+            cxc.fecha_vencimiento = sumar_meses(nueva_fecha, idx - 1)
+
+    for idx, cv in enumerate(v.cuotas, start=1):
+        if cv.estado not in ('Pagado', 'Pagada', 'Cancelada'):
+            cv.fecha_vencimiento = sumar_meses(nueva_fecha, idx - 1)
+
+    db.session.commit()
+    flash(f'Fecha de la Venta #{v.id} actualizada a {nueva_fecha.strftime("%d/%m/%Y")}.', 'success')
     return redirect(url_for('main.ventas_vista'))
 
 @bp.route('/cancelar-venta/<int:id>', methods=['POST'])
