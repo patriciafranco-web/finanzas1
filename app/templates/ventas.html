@@ -153,6 +153,11 @@
                                     </button>
                                 </li>
                                 <li>
+                                    <button class="dropdown-item text-dark" type="button" data-bs-toggle="modal" data-bs-target="#modalEditarVenta{{ v.id }}">
+                                        <i class="fa-solid fa-calendar-day me-1"></i> Editar fecha
+                                    </button>
+                                </li>
+                                <li>
                                     <a class="dropdown-item text-info fw-bold" href="{{ url_for('main.recibo_venta', venta_id=v.id) }}" target="_blank">
                                         <i class="fa-solid fa-print me-1"></i> Imprimir recibo
                                     </a>
@@ -188,6 +193,36 @@
         </table>
     </div>
 </div>
+
+<!-- MODALES DE EDITAR FECHA DE VENTA -->
+{% for v in ventas %}
+<div class="modal fade" id="modalEditarVenta{{ v.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('main.editar_venta', id=v.id) }}" method="POST">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-calendar-day me-2"></i> Editar Fecha - Venta #{{ v.id }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">
+                        Paciente: <strong>{{ v.cliente.nombre if v.cliente else 'Particular' }}</strong> ·
+                        Plan: <strong>{{ v.plan_nombre_historico or (v.paquete.nombre if v.paquete else 'Venta General') }}</strong>
+                    </p>
+                    <div class="mb-0">
+                        <label class="form-label fw-bold">Fecha de la venta</label>
+                        <input type="date" class="form-control" name="fecha" value="{{ v.fecha.strftime('%Y-%m-%d') if v.fecha else hoy_str }}" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Guardar fecha</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
 
 <!-- MODALES DE COBRAR CUOTA DESDE VENTAS -->
 {% for v in ventas %}
@@ -375,14 +410,20 @@
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-7">
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Cliente / Paciente</label>
-                                <select class="form-select" name="cliente_id" required>
-                                    <option value="">Seleccionar paciente...</option>
-                                    {% for cl in clientes %}
-                                    <option value="{{ cl.id }}">{{ cl.nombre }} ({{ cl.documento or 'S/C' }})</option>
-                                    {% endfor %}
-                                </select>
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label fw-bold">Cliente / Paciente</label>
+                                    <select class="form-select" name="cliente_id" required>
+                                        <option value="">Seleccionar paciente...</option>
+                                        {% for cl in clientes %}
+                                        <option value="{{ cl.id }}">{{ cl.nombre }} ({{ cl.documento or 'S/C' }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-bold">Fecha de la Venta</label>
+                                    <input type="date" class="form-control" name="fecha" value="{{ hoy_str }}" required>
+                                </div>
                             </div>
 
                             <div class="mb-3">
