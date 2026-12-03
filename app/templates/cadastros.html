@@ -31,15 +31,32 @@
 <div class="tab-content" id="cadastrosTabsContent">
     
     {% if current_user.username.lower() != 'recepcion' %}
-    <!-- 1. CUENTAS (Págs. 22 y 23) -->
+    <!-- 1. CUENTAS -->
     <div class="tab-pane fade show active" id="tab-cuentas">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Cuentas Bancarias y Cajas</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Cuentas Bancarias y Cajas</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCuenta"><i class="fa-solid fa-plus me-1"></i> Nueva Cuenta</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaCuentasCad" placeholder="Buscar cuenta por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaCuentasCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                    <option value="tipo_asc">Ordenar: Tipo (A - Z)</option>
+                    <option value="saldo_desc">Ordenar: Saldo Inicial (Mayor a menor)</option>
+                    <option value="saldo_asc">Ordenar: Saldo Inicial (Menor a mayor)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaCuentasCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -52,7 +69,7 @@
                     <tbody>
                         {% for c in cuentas %}
                         {% set simb_c = '₲' if c.moneda == 'PYG' else ('US$' if c.moneda == 'USD' else 'R$') %}
-                        <tr>
+                        <tr data-nombre="{{ (c.nombre or '') | lower }}" data-tipo="{{ (c.tipo_cuenta or '') | lower }}" data-saldo="{{ c.saldo_inicial or 0 }}">
                             <td class="fw-bold">
                                 <span class="cuenta-dot d-inline-block rounded-circle me-2" style="width: 12px; height: 12px; background-color: {{ c.color or '#17b978' }};"></span>
                                 {{ c.nombre }}
@@ -74,7 +91,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Cuenta (Págs. 22 y 23) -->
                         <div class="modal fade" id="modalEditarCuenta{{ c.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -138,13 +154,27 @@
 
     <!-- 2. CLIENTES -->
     <div class="tab-pane fade {% if current_user.username.lower() == 'recepcion' %}show active{% endif %}" id="tab-clientes">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Clientes y Pacientes</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Clientes y Pacientes</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCliente"><i class="fa-solid fa-plus me-1"></i> Nuevo Cliente</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaClientesCad" placeholder="Buscar cliente por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaClientesCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaClientesCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -157,7 +187,7 @@
                     </thead>
                     <tbody>
                         {% for cl in clientes %}
-                        <tr>
+                        <tr data-nombre="{{ (cl.nombre or '') | lower }}">
                             <td class="fw-bold">{{ cl.nombre }}</td>
                             <td>{{ cl.documento or '-' }}</td>
                             <td>{{ cl.telefono or '-' }}</td>
@@ -171,7 +201,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Cliente -->
                         <div class="modal fade" id="modalEditarCliente{{ cl.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -222,13 +251,29 @@
     {% if current_user.username.lower() != 'recepcion' %}
     <!-- 3. MÉDICOS -->
     <div class="tab-pane fade" id="tab-medicos">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Médicos y Reglas de Comisión</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Médicos y Reglas de Comisión</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalMedico"><i class="fa-solid fa-plus me-1"></i> Nuevo Médico</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaMedicosCad" placeholder="Buscar médico por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaMedicosCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                    <option value="esp_asc">Ordenar: Especialidad (A - Z)</option>
+                    <option value="comision_desc">Ordenar: % Comisión Médico (Mayor a menor)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaMedicosCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -242,7 +287,7 @@
                         {% for m in medicos %}
                         {% set porc_med_val = m.porcentaje_medico if m.porcentaje_medico is not none else 70 %}
                         {% set porc_cli_val = m.porcentaje_clinica if m.porcentaje_clinica is not none else (100 - porc_med_val) %}
-                        <tr>
+                        <tr data-nombre="{{ (m.nombre or '') | lower }}" data-esp="{{ (m.especialidad or '') | lower }}" data-comision="{{ porc_med_val }}">
                             <td class="fw-bold">{{ m.nombre }}</td>
                             <td>{{ m.especialidad or '-' }}</td>
                             <td><span class="badge bg-success">{{ porc_med_val }}%</span></td>
@@ -255,7 +300,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Médico -->
                         <div class="modal fade" id="modalEditarMedico{{ m.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -303,13 +347,30 @@
 
     <!-- 4. SERVICIOS -->
     <div class="tab-pane fade" id="tab-servicios">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Servicios Individuales</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Servicios Individuales</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalServicio"><i class="fa-solid fa-plus me-1"></i> Nuevo Servicio</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaServiciosCad" placeholder="Buscar servicio por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaServiciosCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                    <option value="precio_desc">Ordenar: Precio Venta (Mayor a menor)</option>
+                    <option value="precio_asc">Ordenar: Precio Venta (Menor a mayor)</option>
+                    <option value="costo_desc">Ordenar: Costo Unitario (Mayor a menor)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaServiciosCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -322,7 +383,7 @@
                     </thead>
                     <tbody>
                         {% for s in servicios %}
-                        <tr>
+                        <tr data-nombre="{{ (s.nombre or '') | lower }}" data-precio="{{ s.precio or 0 }}" data-costo="{{ s.costo_unitario or 0 }}">
                             <td class="fw-bold">{{ s.nombre }}</td>
                             <td><span class="badge bg-secondary">{{ s.moneda }}</span></td>
                             <td class="text-success">₲ {{ "{:,.0f}".format(s.precio or 0).replace(',', '.') }}</td>
@@ -336,7 +397,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Servicio -->
                         <div class="modal fade" id="modalEditarServicio{{ s.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -376,15 +436,32 @@
         </div>
     </div>
 
-    <!-- 5. PLANOS Y PAQUETES (Pág. 25: Botón + Agregar servicio + Columna Costo Total + Costo Total calculado) -->
+    <!-- 5. PLANOS Y PAQUETES -->
     <div class="tab-pane fade" id="tab-paquetes">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Planos y Paquetes Médicos</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Planos y Paquetes Médicos</h5>
             <button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalPaquete"><i class="fa-solid fa-plus me-1"></i> Nuevo Plan / Paquete</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaPaquetesCad" placeholder="Buscar plan o paquete por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaPaquetesCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                    <option value="precio_desc">Ordenar: Precio Total (Mayor a menor)</option>
+                    <option value="precio_asc">Ordenar: Precio Total (Menor a mayor)</option>
+                    <option value="costo_desc">Ordenar: Costo Total (Mayor a menor)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaPaquetesCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre del Plan</th>
@@ -398,7 +475,7 @@
                     <tbody>
                         {% for p in paquetes %}
                         {% set costo_total_p = p.items | sum(attribute='costo_total_item') %}
-                        <tr>
+                        <tr data-nombre="{{ (p.nombre or '') | lower }}" data-precio="{{ p.precio or 0 }}" data-costo="{{ costo_total_p or 0 }}">
                             <td class="fw-bold text-primary">{{ p.nombre }}</td>
                             <td>{{ p.duracion_meses if p.duracion_meses is not none else 0 }} meses</td>
                             <td class="fw-bold">₲ {{ "{:,.0f}".format(p.precio or 0).replace(',', '.') }}</td>
@@ -412,7 +489,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Paquete (Pág. 25) -->
                         <div class="modal fade" id="modalEditarPaquete{{ p.id }}" tabindex="-1">
                             <div class="modal-dialog modal-xl">
                                 <div class="modal-content">
@@ -509,13 +585,28 @@
 
     <!-- 6. CATEGORÍAS -->
     <div class="tab-pane fade" id="tab-categorias">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Categorías</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Categorías</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCategoria"><i class="fa-solid fa-plus me-1"></i> Nueva Categoría</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaCategoriasCad" placeholder="Buscar categoría por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaCategoriasCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                    <option value="tipo_asc">Ordenar: Tipo (A - Z)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaCategoriasCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -525,7 +616,7 @@
                     </thead>
                     <tbody>
                         {% for cat in categorias %}
-                        <tr>
+                        <tr data-nombre="{{ (cat.nombre or '') | lower }}" data-tipo="{{ (cat.tipo or '') | lower }}">
                             <td class="fw-bold">{{ cat.nombre }}</td>
                             <td><span class="badge {% if cat.tipo == 'Ingreso' %}bg-success{% else %}bg-danger{% endif %}">{{ cat.tipo }}</span></td>
                             <td>
@@ -536,7 +627,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Categoría -->
                         <div class="modal fade" id="modalEditarCat{{ cat.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -575,15 +665,29 @@
         </div>
     </div>
 
-    <!-- 7. CENTROS DE COSTO (Pág. 24) -->
+    <!-- 7. CENTROS DE COSTO -->
     <div class="tab-pane fade" id="tab-centros">
-        <div class="d-flex justify-content-between mb-3">
-            <h5>Centros de Costo</h5>
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Centros de Costo</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCentro"><i class="fa-solid fa-plus me-1"></i> Nuevo Centro</button>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
+                    <input type="text" class="form-control filtro-nombre-cad" data-tabla="tablaCentrosCad" placeholder="Buscar centro de costo por nombre...">
+                </div>
+            </div>
+            <div class="col-md-6">
+                <select class="form-select form-select-sm orden-cad" data-tabla="tablaCentrosCad">
+                    <option value="nombre_asc">Ordenar: Nombre (A - Z)</option>
+                    <option value="nombre_desc">Ordenar: Nombre (Z - A)</option>
+                </select>
+            </div>
         </div>
         <div class="card shadow-sm">
             <div class="card-body p-0">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle" id="tablaCentrosCad">
                     <thead class="table-light">
                         <tr>
                             <th>Nombre</th>
@@ -592,7 +696,7 @@
                     </thead>
                     <tbody>
                         {% for cc in centros_costo %}
-                        <tr>
+                        <tr data-nombre="{{ (cc.nombre or '') | lower }}">
                             <td class="fw-bold">{{ cc.nombre }}</td>
                             <td>
                                 <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal" data-bs-target="#modalEditarCentro{{ cc.id }}"><i class="fa-solid fa-pen"></i> Editar</button>
@@ -602,7 +706,6 @@
                             </td>
                         </tr>
 
-                        <!-- Modal Editar Centro de Costo -->
                         <div class="modal fade" id="modalEditarCentro{{ cc.id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -661,7 +764,6 @@
 
 <!-- ================= MODALES DE CREACIÓN ================= -->
 {% if current_user.username.lower() != 'recepcion' %}
-<!-- Modal Cuenta -->
 <div class="modal fade" id="modalCuenta" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -681,7 +783,6 @@
 </div>
 {% endif %}
 
-<!-- Modal Cliente -->
 <div class="modal fade" id="modalCliente" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -701,7 +802,6 @@
 </div>
 
 {% if current_user.username.lower() != 'recepcion' %}
-<!-- Modal Médico -->
 <div class="modal fade" id="modalMedico" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -727,7 +827,6 @@
     </div>
 </div>
 
-<!-- Modal Servicio -->
 <div class="modal fade" id="modalServicio" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -750,7 +849,6 @@
     </div>
 </div>
 
-<!-- Modal Paquete -->
 <div class="modal fade" id="modalPaquete" tabindex="-1">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
@@ -809,7 +907,6 @@
     </div>
 </div>
 
-<!-- Modal Categoría -->
 <div class="modal fade" id="modalCategoria" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -825,7 +922,6 @@
     </div>
 </div>
 
-<!-- Modal Centro de Costo -->
 <div class="modal fade" id="modalCentro" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -842,6 +938,64 @@
 {% endif %}
 
 <script>
+function filtrarYOrdenarTablaCadastros(tablaId) {
+    const tabla = document.getElementById(tablaId);
+    if (!tabla) return;
+    const tbody = tabla.querySelector('tbody');
+    if (!tbody) return;
+
+    const inputBuscar = document.querySelector(`.filtro-nombre-cad[data-tabla="${tablaId}"]`);
+    const selectOrden = document.querySelector(`.orden-cad[data-tabla="${tablaId}"]`);
+
+    const textoFiltro = (inputBuscar ? inputBuscar.value : '').trim().toLowerCase();
+    const criterio = selectOrden ? selectOrden.value : 'nombre_asc';
+
+    const filas = Array.from(tbody.querySelectorAll('tr[data-nombre]'));
+
+    filas.forEach(tr => {
+        const nombre = (tr.getAttribute('data-nombre') || '').toLowerCase();
+        tr.style.display = (!textoFiltro || nombre.includes(textoFiltro)) ? '' : 'none';
+    });
+
+    filas.sort((a, b) => {
+        const nomA = (a.getAttribute('data-nombre') || '').toLowerCase();
+        const nomB = (b.getAttribute('data-nombre') || '').toLowerCase();
+
+        if (criterio === 'nombre_desc') return nomB.localeCompare(nomA, 'es');
+        if (criterio === 'tipo_asc') {
+            const tA = (a.getAttribute('data-tipo') || '').toLowerCase();
+            const tB = (b.getAttribute('data-tipo') || '').toLowerCase();
+            return tA.localeCompare(tB, 'es') || nomA.localeCompare(nomB, 'es');
+        }
+        if (criterio === 'esp_asc') {
+            const eA = (a.getAttribute('data-esp') || '').toLowerCase();
+            const eB = (b.getAttribute('data-esp') || '').toLowerCase();
+            return eA.localeCompare(eB, 'es') || nomA.localeCompare(nomB, 'es');
+        }
+        if (criterio === 'comision_desc') {
+            return (parseFloat(b.getAttribute('data-comision')) || 0) - (parseFloat(a.getAttribute('data-comision')) || 0);
+        }
+        if (criterio === 'saldo_desc') {
+            return (parseFloat(b.getAttribute('data-saldo')) || 0) - (parseFloat(a.getAttribute('data-saldo')) || 0);
+        }
+        if (criterio === 'saldo_asc') {
+            return (parseFloat(a.getAttribute('data-saldo')) || 0) - (parseFloat(b.getAttribute('data-saldo')) || 0);
+        }
+        if (criterio === 'precio_desc') {
+            return (parseFloat(b.getAttribute('data-precio')) || 0) - (parseFloat(a.getAttribute('data-precio')) || 0);
+        }
+        if (criterio === 'precio_asc') {
+            return (parseFloat(a.getAttribute('data-precio')) || 0) - (parseFloat(b.getAttribute('data-precio')) || 0);
+        }
+        if (criterio === 'costo_desc') {
+            return (parseFloat(b.getAttribute('data-costo')) || 0) - (parseFloat(a.getAttribute('data-costo')) || 0);
+        }
+        return nomA.localeCompare(nomB, 'es');
+    });
+
+    filas.forEach(tr => tbody.appendChild(tr));
+}
+
 function agregarFilaItem() {
     const contenedor = document.getElementById('contenedor-items-paquete');
     const primeraFila = contenedor.querySelector('.item-row');
@@ -920,12 +1074,22 @@ function formatearConPuntos(input) {
 }
 
 document.addEventListener('input', function (e) {
+    if (e.target.classList.contains('filtro-nombre-cad')) {
+        filtrarYOrdenarTablaCadastros(e.target.getAttribute('data-tabla'));
+        return;
+    }
     if (e.target.classList.contains('moneda-input') || e.target.classList.contains('costo-input')) {
         formatearConPuntos(e.target);
     }
     const modal = e.target.closest('.modal');
     if (modal && (modal.id === 'modalPaquete' || modal.id.startsWith('modalEditarPaquete'))) {
         recalcularCostosModalPaquete(modal);
+    }
+});
+
+document.addEventListener('change', function (e) {
+    if (e.target.classList.contains('orden-cad')) {
+        filtrarYOrdenarTablaCadastros(e.target.getAttribute('data-tabla'));
     }
 });
 
@@ -938,6 +1102,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     document.querySelectorAll('#modalPaquete, [id^="modalEditarPaquete"]').forEach(m => {
         recalcularCostosModalPaquete(m);
+    });
+
+    document.querySelectorAll('.orden-cad').forEach(sel => {
+        filtrarYOrdenarTablaCadastros(sel.getAttribute('data-tabla'));
     });
 
     let activeTab = localStorage.getItem('activeCadastrosTab');
