@@ -1,15 +1,41 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+    .cxp-table-compact th,
+    .cxp-table-compact td {
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+        font-size: 0.86rem;
+    }
+    .cxp-grupo-row {
+        background-color: #f8f9fa;
+    }
+    .cxp-grupo-row:hover {
+        background-color: #f1f3f5;
+    }
+    .cxp-hijo-row td:first-child {
+        padding-left: 1.6rem !important;
+    }
+    .cxp-btn-toggle-grupo {
+        font-size: 0.75rem;
+        padding: 0.15rem 0.45rem;
+        line-height: 1.2;
+    }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h2>Cuentas a Pagar</h2>
+        <h2 class="mb-0">Cuentas a Pagar</h2>
         <p class="text-muted mb-0">Gestión de compromisos con proveedores y egresos de la clínica</p>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{{ url_for('main.exportar_cxp_excel', q=selected_q, categoria_id=selected_categoria or '', metodo_pago=selected_metodo or '', cuenta_id=selected_cuenta or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success fw-bold">
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="btnToggleTodosGrupos" onclick="toggleTodosGruposCxP()">
+            <i class="fa-solid fa-layer-group me-1"></i> Expandir / Agrupar recurrentes
+        </button>
+        <a href="{{ url_for('main.exportar_cxp_excel', q=selected_q, categoria_id=selected_categoria or '', metodo_pago=selected_metodo or '', cuenta_id=selected_cuenta or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success btn-sm fw-bold">
             <i class="fa-solid fa-file-excel me-1"></i> Exportar Excel
         </a>
-        <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalCxP">
+        <button class="btn btn-primary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalCxP">
             <i class="fa-solid fa-plus me-1"></i> Nueva Cuenta a Pagar
         </button>
     </div>
@@ -21,7 +47,7 @@
         <div class="col-md-3">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
-                <input type="text" class="form-control" name="q" value="{{ selected_q }}" placeholder="Buscar proveedor...">
+                <input type="text" class="form-control" name="q" value="{{ selected_q }}" placeholder="Buscar proveedor o concepto...">
             </div>
         </div>
         <div class="col-md-3">
@@ -71,298 +97,292 @@
     </div>
 </form>
 
-<!-- Tabla Principal de Cuentas a Pagar (expandida) -->
+<!-- Tabla Principal de Cuentas a Pagar -->
 <div class="card shadow-sm">
     <div class="card-body p-0">
-        <table class="table table-hover mb-0 align-middle">
-            <thead class="table-light">
-                <tr>
-                    <th>Proveedor</th>
-                    <th>Concepto</th>
-                    <th>Categoría</th>
-                    <th>Vencimiento</th>
-                    <th>Moneda</th>
-                    <th class="text-end">Total</th>
-                    <th class="text-end">Pagado</th>
-                    <th class="text-end">Saldo</th>
-                    <th class="text-center">Estado</th>
-                    <th>Forma de pago</th>
-                    <th>Cuenta</th>
-                    <th class="text-center">Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for p in cxp_list %}
-                {% set mon_p = p.moneda or 'PYG' %}
-                {% set simb_p = '₲' if mon_p == 'PYG' else ('US$' if mon_p == 'USD' else 'R$') %}
-                {% set saldo_p = p.saldo if (p.saldo is not none and p.estado != 'Cancelado') else ((p.monto or 0) - (p.pagado or 0)) %}
-                <tr>
-                    <td class="fw-bold">{{ p.proveedor }}</td>
-                    <td>{{ p.concepto }}</td>
-                    <td><span class="badge bg-secondary">{{ p.categoria.nombre if p.categoria else 'Sin Categoría' }}</span></td>
-                    <td>{{ p.fecha_vencimiento.strftime('%d/%m/%Y') if p.fecha_vencimiento else '-' }}</td>
-                    <td><span class="badge bg-secondary-subtle text-dark">{{ mon_p }}</span></td>
-                    <td class="text-end fw-bold">
-                        {{ simb_p }} {{ "{:,.0f}".format(p.monto or 0).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(p.monto or 0) }}
-                    </td>
-                    <td class="text-end text-success fw-bold">
-                        {{ simb_p }} {{ "{:,.0f}".format(p.pagado or 0).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(p.pagado or 0) }}
-                    </td>
-                    <td class="text-end {% if saldo_p > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold">
-                        {{ simb_p }} {{ "{:,.0f}".format(saldo_p).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(saldo_p) }}
-                    </td>
-                    <td class="text-center">
-                        {% if p.estado == 'Pagado' %}
-                            <span class="badge bg-success">Pagado</span>
-                        {% elif p.estado == 'Parcial' %}
-                            <span class="badge bg-info text-dark">Parcial</span>
-                        {% elif p.estado == 'Cancelado' %}
-                            <span class="badge bg-secondary" title="{{ p.motivo_cancelacion or '' }}">Cancelado</span>
-                        {% else %}
-                            <span class="badge bg-warning text-dark">Pendiente</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ p.metodo_pago if (p.pagado or 0) > 0 else '-' }}</td>
-                    <td>{{ p.cuenta_nombre if (p.pagado or 0) > 0 else '-' }}</td>
-                    <td class="text-center">
-                        <div class="dropdown">
-                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                Acciones
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                <!-- Editar cuenta a pagar -->
-                                <li>
-                                    <button class="dropdown-item text-primary" type="button"
-                                            data-bs-toggle="modal" data-bs-target="#modalEditarCxP{{ p.id }}">
-                                        <i class="fa-solid fa-pen me-1"></i> Editar
-                                    </button>
-                                </li>
-
-                                <!-- 1. Pagar: disponible en Pendiente y Parcial -->
-                                <li>
-                                    {% if p.estado in ('Pendiente', 'Parcial') and saldo_p > 0 %}
-                                    <button class="dropdown-item text-success fw-bold" type="button"
-                                            data-bs-toggle="modal" data-bs-target="#modalPagarCxP"
-                                            data-id="{{ p.id }}"
-                                            data-proveedor="{{ p.proveedor }}"
-                                            data-concepto="{{ p.concepto }}"
-                                            data-moneda="{{ mon_p }}"
-                                            data-saldo="{{ saldo_p }}"
-                                            onclick="abrirModalPagoCxP(this)">
-                                        <i class="fa-solid fa-check me-1"></i> Pagar
-                                    </button>
-                                    {% else %}
-                                    <span class="dropdown-item text-muted disabled">
-                                        <i class="fa-solid fa-check me-1"></i> Pagar
-                                    </span>
-                                    {% endif %}
-                                </li>
-
-                                <!-- 2. Devolver pago: disponible en Parcial y Pagado -->
-                                <li>
-                                    {% if p.estado in ('Parcial', 'Pagado') and (p.pagado or 0) > 0 %}
-                                    <button class="dropdown-item text-warning text-dark" type="button"
-                                            data-bs-toggle="modal" data-bs-target="#modalDevolverCxP{{ p.id }}">
-                                        <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
-                                    </button>
-                                    {% else %}
-                                    <span class="dropdown-item text-muted disabled">
-                                        <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
-                                    </span>
-                                    {% endif %}
-                                </li>
-
-                                <!-- 3. Cancelar: solo cuando Pagado = 0 -->
-                                <li>
-                                    {% if p.estado == 'Pendiente' and (p.pagado or 0) == 0 %}
-                                    <button class="dropdown-item text-danger" type="button"
-                                            data-bs-toggle="modal" data-bs-target="#modalCancelarCxP{{ p.id }}">
-                                        <i class="fa-solid fa-ban me-1"></i> Cancelar
-                                    </button>
-                                    {% else %}
-                                    <span class="dropdown-item text-muted disabled" title="Devuelva los pagos antes de cancelar">
-                                        <i class="fa-solid fa-ban me-1"></i> Cancelar (devolver antes)
-                                    </span>
-                                    {% endif %}
-                                </li>
-
-                                <li><hr class="dropdown-divider"></li>
-
-                                <!-- 4. Apagar / Eliminar: solo cuando Pagado = 0 -->
-                                <li>
-                                    {% if (p.pagado or 0) == 0 %}
-                                    <form action="{{ url_for('main.eliminar_cxp', id=p.id) }}" method="POST"
-                                          onsubmit="return confirm('¿Seguro que deseas apagar/eliminar esta cuenta a pagar? Esta acción no se puede deshacer.');"
-                                          class="m-0">
-                                        <button type="submit" class="dropdown-item text-danger fw-bold">
-                                            <i class="fa-solid fa-trash me-1"></i> Apagar / Eliminar
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle cxp-table-compact">
+                <thead class="table-light">
+                    <tr>
+                        <th>Proveedor</th>
+                        <th>Concepto</th>
+                        <th>Categoría</th>
+                        <th>Vencimiento</th>
+                        <th>Moneda</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Pagado</th>
+                        <th class="text-end">Saldo</th>
+                        <th class="text-center">Estado</th>
+                        <th>Forma de pago</th>
+                        <th>Cuenta</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="cxpCuerpoTabla">
+                    {% for p in cxp_list %}
+                    {% set mon_p = p.moneda or 'PYG' %}
+                    {% set simb_p = '₲' if mon_p == 'PYG' else ('US$' if mon_p == 'USD' else 'R$') %}
+                    {% set saldo_p = p.saldo if (p.saldo is not none and p.estado != 'Cancelado') else ((p.monto or 0) - (p.pagado or 0)) %}
+                    {% set concept_base = (p.concepto or '').split(' (')[0].strip() %}
+                    {% set grupo_clave = (p.proveedor or '') ~ '|' ~ concept_base ~ '|' ~ (p.categoria_id or '') ~ '|' ~ mon_p ~ '|' ~ ('%.2f'|format(p.monto or 0)) %}
+                    <tr class="cxp-item-row" data-grupo="{{ grupo_clave }}" data-monto="{{ p.monto or 0 }}" data-pagado="{{ p.pagado or 0 }}" data-saldo="{{ saldo_p }}" data-moneda="{{ mon_p }}" data-venc="{{ p.fecha_vencimiento.strftime('%d/%m/%Y') if p.fecha_vencimiento else '-' }}" data-estado="{{ p.estado }}">
+                        <td class="fw-bold">{{ p.proveedor }}</td>
+                        <td>{{ p.concepto }}</td>
+                        <td><span class="badge bg-secondary">{{ p.categoria.nombre if p.categoria else 'Sin Categoría' }}</span></td>
+                        <td>{{ p.fecha_vencimiento.strftime('%d/%m/%Y') if p.fecha_vencimiento else '-' }}</td>
+                        <td><span class="badge bg-secondary-subtle text-dark">{{ mon_p }}</span></td>
+                        <td class="text-end fw-bold">
+                            {{ simb_p }} {{ "{:,.0f}".format(p.monto or 0).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(p.monto or 0) }}
+                        </td>
+                        <td class="text-end text-success fw-bold">
+                            {{ simb_p }} {{ "{:,.0f}".format(p.pagado or 0).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(p.pagado or 0) }}
+                        </td>
+                        <td class="text-end {% if saldo_p > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold">
+                            {{ simb_p }} {{ "{:,.0f}".format(saldo_p).replace(',', '.') if mon_p == 'PYG' else "{:,.2f}".format(saldo_p) }}
+                        </td>
+                        <td class="text-center">
+                            {% if p.estado == 'Pagado' %}
+                                <span class="badge bg-success">Pagado</span>
+                            {% elif p.estado == 'Parcial' %}
+                                <span class="badge bg-info text-dark">Parcial</span>
+                            {% elif p.estado == 'Cancelado' %}
+                                <span class="badge bg-secondary" title="{{ p.motivo_cancelacion or '' }}">Cancelado</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pendiente</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ p.metodo_pago if (p.pagado or 0) > 0 else '-' }}</td>
+                        <td>{{ p.cuenta_nombre if (p.pagado or 0) > 0 else '-' }}</td>
+                        <td class="text-center">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    Acciones
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <button class="dropdown-item text-primary" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#modalEditarCxP{{ p.id }}">
+                                            <i class="fa-solid fa-pen me-1"></i> Editar
                                         </button>
-                                    </form>
-                                    {% else %}
-                                    <span class="dropdown-item text-muted disabled" title="Devuelva los pagos antes de eliminar">
-                                        <i class="fa-solid fa-trash me-1"></i> Apagar / Eliminar
-                                    </span>
-                                    {% endif %}
-                                </li>
-                            </ul>
-                        </div>
-                    </td>
-                </tr>
+                                    </li>
+                                    <li>
+                                        {% if p.estado in ('Pendiente', 'Parcial') and saldo_p > 0 %}
+                                        <button class="dropdown-item text-success fw-bold" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#modalPagarCxP"
+                                                data-id="{{ p.id }}"
+                                                data-proveedor="{{ p.proveedor }}"
+                                                data-concepto="{{ p.concepto }}"
+                                                data-moneda="{{ mon_p }}"
+                                                data-saldo="{{ saldo_p }}"
+                                                onclick="abrirModalPagoCxP(this)">
+                                            <i class="fa-solid fa-check me-1"></i> Pagar
+                                        </button>
+                                        {% else %}
+                                        <span class="dropdown-item text-muted disabled">
+                                            <i class="fa-solid fa-check me-1"></i> Pagar
+                                        </span>
+                                        {% endif %}
+                                    </li>
+                                    <li>
+                                        {% if p.estado in ('Parcial', 'Pagado') and (p.pagado or 0) > 0 %}
+                                        <button class="dropdown-item text-warning text-dark" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#modalDevolverCxP{{ p.id }}">
+                                            <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
+                                        </button>
+                                        {% else %}
+                                        <span class="dropdown-item text-muted disabled">
+                                            <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
+                                        </span>
+                                        {% endif %}
+                                    </li>
+                                    <li>
+                                        {% if p.estado == 'Pendiente' and (p.pagado or 0) == 0 %}
+                                        <button class="dropdown-item text-danger" type="button"
+                                                data-bs-toggle="modal" data-bs-target="#modalCancelarCxP{{ p.id }}">
+                                            <i class="fa-solid fa-ban me-1"></i> Cancelar
+                                        </button>
+                                        {% else %}
+                                        <span class="dropdown-item text-muted disabled" title="Devuelva los pagos antes de cancelar">
+                                            <i class="fa-solid fa-ban me-1"></i> Cancelar (devolver antes)
+                                        </span>
+                                        {% endif %}
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        {% if (p.pagado or 0) == 0 %}
+                                        <form action="{{ url_for('main.eliminar_cxp', id=p.id) }}" method="POST"
+                                              onsubmit="return confirm('¿Seguro que deseas apagar/eliminar esta cuenta a pagar? Esta acción no se puede deshacer.');"
+                                              class="m-0">
+                                            <button type="submit" class="dropdown-item text-danger fw-bold">
+                                                <i class="fa-solid fa-trash me-1"></i> Apagar / Eliminar
+                                            </button>
+                                        </form>
+                                        {% else %}
+                                        <span class="dropdown-item text-muted disabled" title="Devuelva los pagos antes de eliminar">
+                                            <i class="fa-solid fa-trash me-1"></i> Apagar / Eliminar
+                                        </span>
+                                        {% endif %}
+                                    </li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
 
-                <!-- Modal Editar CxP -->
-                <div class="modal fade" id="modalEditarCxP{{ p.id }}" tabindex="-1">
-                    <div class="modal-dialog modal-lg">
-                        <div class="modal-content">
-                            <form action="{{ url_for('main.editar_cxp', id=p.id) }}" method="POST">
-                                <div class="modal-header bg-primary text-white">
-                                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen me-1"></i> Editar Cuenta a Pagar</h5>
-                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Proveedor *</label>
-                                            <input type="text" class="form-control" name="proveedor" value="{{ p.proveedor }}" required>
+                    <!-- Modal Editar CxP -->
+                    <div class="modal fade" id="modalEditarCxP{{ p.id }}" tabindex="-1">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <form action="{{ url_for('main.editar_cxp', id=p.id) }}" method="POST">
+                                    <div class="modal-header bg-primary text-white">
+                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen me-1"></i> Editar Cuenta a Pagar</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold">Proveedor *</label>
+                                                <input type="text" class="form-control" name="proveedor" value="{{ p.proveedor }}" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold">Concepto *</label>
+                                                <input type="text" class="form-control" name="concepto" value="{{ p.concepto }}" required>
+                                            </div>
                                         </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Concepto *</label>
-                                            <input type="text" class="form-control" name="concepto" value="{{ p.concepto }}" required>
+                                        <div class="row">
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-bold">Categoría del Gasto</label>
+                                                <select class="form-select" name="categoria_id">
+                                                    <option value="">Selecciona una categoría...</option>
+                                                    {% for cat in categorias %}
+                                                    <option value="{{ cat.id }}" {% if p.categoria_id == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-bold">Moneda</label>
+                                                <select class="form-select" name="moneda" required>
+                                                    <option value="PYG" {% if mon_p == 'PYG' %}selected{% endif %}>PYG (₲)</option>
+                                                    <option value="USD" {% if mon_p == 'USD' %}selected{% endif %}>USD ($)</option>
+                                                    <option value="BRL" {% if mon_p == 'BRL' %}selected{% endif %}>BRL (R$)</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label fw-bold">Método de Pago</label>
+                                                <select class="form-select" name="metodo_pago">
+                                                    <option value="Efectivo" {% if p.metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
+                                                    <option value="Transferencia" {% if p.metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia</option>
+                                                    <option value="Tarjeta" {% if p.metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
+                                                    <option value="Cheque" {% if p.metodo_pago == 'Cheque' %}selected{% endif %}>Cheque</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold">Monto Total *</label>
+                                                <input type="number" step="any" class="form-control" name="monto" value="{{ p.monto or 0 }}" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold">Fecha de Vencimiento *</label>
+                                                <input type="date" class="form-control" name="fecha_vencimiento" value="{{ p.fecha_vencimiento.strftime('%Y-%m-%d') if p.fecha_vencimiento else hoy_str }}" required>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">Categoría del Gasto</label>
-                                            <select class="form-select" name="categoria_id">
-                                                <option value="">Selecciona una categoría...</option>
-                                                {% for cat in categorias %}
-                                                <option value="{{ cat.id }}" {% if p.categoria_id == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                        <button type="submit" class="btn btn-primary fw-bold">Guardar Cambios</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Modal Devolver Pago CxP -->
+                    <div class="modal fade modal-devolver-cxp" id="modalDevolverCxP{{ p.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <form action="{{ url_for('main.devolver_pago_cxp', id=p.id) }}" method="POST">
+                                    <div class="modal-header bg-warning text-dark">
+                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-rotate-left me-1"></i> Devolver pago de proveedor</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p class="small text-muted mb-2">Compromiso: <strong>{{ p.concepto }} ({{ p.proveedor }})</strong></p>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Pago a devolver</label>
+                                            <select class="form-select select-pago-devolver-cxp" name="transaccion_id" onchange="filtrarCuentasDevolucionCxP(this)">
+                                                {% for p_tx in p.pagos if p_tx.tipo == 'Salida' and not p_tx.es_devolucion %}
+                                                <option value="{{ p_tx.id }}" data-moneda="{{ p_tx.moneda or mon_p }}" data-monto="{{ p_tx.monto }}" data-cuenta="{{ p_tx.cuenta_id or '' }}">
+                                                    {{ p_tx.fecha.strftime('%d/%m/%Y') }} - {{ p_tx.moneda }} {{ "{:,.2f}".format(p_tx.monto) if p_tx.moneda != 'PYG' else "{:,.0f}".format(p_tx.monto).replace(',', '.') }} ({{ p_tx.cuenta.nombre if p_tx.cuenta else 'Caja' }})
+                                                </option>
+                                                {% else %}
+                                                <option value="" data-moneda="{{ mon_p }}" data-monto="{{ p.pagado or 0 }}" data-cuenta="{{ p.cuenta_id or '' }}">
+                                                    Pago registrado - {{ simb_p }} {{ "{:,.0f}".format(p.pagado or 0).replace(',', '.') }}
+                                                </option>
                                                 {% endfor %}
                                             </select>
                                         </div>
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">Moneda</label>
-                                            <select class="form-select" name="moneda" required>
-                                                <option value="PYG" {% if mon_p == 'PYG' %}selected{% endif %}>PYG (₲)</option>
-                                                <option value="USD" {% if mon_p == 'USD' %}selected{% endif %}>USD ($)</option>
-                                                <option value="BRL" {% if mon_p == 'BRL' %}selected{% endif %}>BRL (R$)</option>
+                                        <div class="row">
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold">Fecha de devolución</label>
+                                                <input type="date" class="form-control" name="fecha_devolucion" value="{{ hoy_str }}" required>
+                                            </div>
+                                            <div class="col-md-6 mb-3">
+                                                <label class="form-label fw-bold label-monto-devolver-cxp">Monto devuelto</label>
+                                                <input type="number" step="any" class="form-control input-monto-devolver-cxp" name="monto_devolver" value="{{ p.pagado or 0 }}" required>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Cuenta donde reingresa el dinero (misma moneda del pago)</label>
+                                            <select class="form-select select-cuenta-devolucion-cxp" name="cuenta_id" required>
+                                                {% for c in cuentas %}
+                                                <option value="{{ c.id }}" data-moneda="{{ c.moneda }}" {% if p.cuenta_id == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
+                                                {% endfor %}
                                             </select>
                                         </div>
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">Método de Pago</label>
-                                            <select class="form-select" name="metodo_pago">
-                                                <option value="Efectivo" {% if p.metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
-                                                <option value="Transferencia" {% if p.metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia</option>
-                                                <option value="Tarjeta" {% if p.metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
-                                                <option value="Cheque" {% if p.metodo_pago == 'Cheque' %}selected{% endif %}>Cheque</option>
-                                            </select>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Motivo (obligatorio)</label>
+                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Reembolso de proveedor">
                                         </div>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Monto Total *</label>
-                                            <input type="number" step="any" class="form-control" name="monto" value="{{ p.monto or 0 }}" required>
-                                        </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Fecha de Vencimiento *</label>
-                                            <input type="date" class="form-control" name="fecha_vencimiento" value="{{ p.fecha_vencimiento.strftime('%Y-%m-%d') if p.fecha_vencimiento else hoy_str }}" required>
-                                        </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                        <button type="submit" class="btn btn-warning fw-bold">Confirmar devolución</button>
                                     </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                    <button type="submit" class="btn btn-primary fw-bold">Guardar Cambios</button>
-                                </div>
-                            </form>
+                                </form>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Modal Devolver Pago CxP -->
-                <div class="modal fade modal-devolver-cxp" id="modalDevolverCxP{{ p.id }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <form action="{{ url_for('main.devolver_pago_cxp', id=p.id) }}" method="POST">
-                                <div class="modal-header bg-warning text-dark">
-                                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-rotate-left me-1"></i> Devolver pago de proveedor</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <p class="small text-muted mb-2">Compromiso: <strong>{{ p.concepto }} ({{ p.proveedor }})</strong></p>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-bold">Pago a devolver</label>
-                                        <select class="form-select select-pago-devolver-cxp" name="transaccion_id" onchange="filtrarCuentasDevolucionCxP(this)">
-                                            {% for p_tx in p.pagos if p_tx.tipo == 'Salida' and not p_tx.es_devolucion %}
-                                            <option value="{{ p_tx.id }}" data-moneda="{{ p_tx.moneda or mon_p }}" data-monto="{{ p_tx.monto }}" data-cuenta="{{ p_tx.cuenta_id or '' }}">
-                                                {{ p_tx.fecha.strftime('%d/%m/%Y') }} - {{ p_tx.moneda }} {{ "{:,.2f}".format(p_tx.monto) if p_tx.moneda != 'PYG' else "{:,.0f}".format(p_tx.monto).replace(',', '.') }} ({{ p_tx.cuenta.nombre if p_tx.cuenta else 'Caja' }})
-                                            </option>
-                                            {% else %}
-                                            <option value="" data-moneda="{{ mon_p }}" data-monto="{{ p.pagado or 0 }}" data-cuenta="{{ p.cuenta_id or '' }}">
-                                                Pago registrado - {{ simb_p }} {{ "{:,.0f}".format(p.pagado or 0).replace(',', '.') }}
-                                            </option>
-                                            {% endfor %}
-                                        </select>
+                    <!-- Modal Cancelar CxP -->
+                    <div class="modal fade" id="modalCancelarCxP{{ p.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <form action="{{ url_for('main.cancelar_cxp', id=p.id) }}" method="POST">
+                                    <div class="modal-header bg-danger text-white">
+                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-ban me-1"></i> Cancelar cuenta a pagar</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                                     </div>
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Fecha de devolución</label>
-                                            <input type="date" class="form-control" name="fecha_devolucion" value="{{ hoy_str }}" required>
-                                        </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold label-monto-devolver-cxp">Monto devuelto</label>
-                                            <input type="number" step="any" class="form-control input-monto-devolver-cxp" name="monto_devolver" value="{{ p.pagado or 0 }}" required>
+                                    <div class="modal-body">
+                                        <p>¿Cancelar el título <strong>{{ p.concepto }}</strong> de <strong>{{ p.proveedor }}</strong>?</p>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-bold">Motivo (obligatorio)</label>
+                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Factura anulada por proveedor">
                                         </div>
                                     </div>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-bold">Cuenta donde reingresa el dinero (misma moneda del pago)</label>
-                                        <select class="form-select select-cuenta-devolucion-cxp" name="cuenta_id" required>
-                                            {% for c in cuentas %}
-                                            <option value="{{ c.id }}" data-moneda="{{ c.moneda }}" {% if p.cuenta_id == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
-                                            {% endfor %}
-                                        </select>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Volver</button>
+                                        <button type="submit" class="btn btn-danger fw-bold">Cancelar título</button>
                                     </div>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                                        <input type="text" class="form-control" name="motivo" required placeholder="Ej: Reembolso de proveedor">
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                    <button type="submit" class="btn btn-warning fw-bold">Confirmar devolución</button>
-                                </div>
-                            </form>
+                                </form>
+                            </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- Modal Cancelar CxP -->
-                <div class="modal fade" id="modalCancelarCxP{{ p.id }}" tabindex="-1">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <form action="{{ url_for('main.cancelar_cxp', id=p.id) }}" method="POST">
-                                <div class="modal-header bg-danger text-white">
-                                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-ban me-1"></i> Cancelar cuenta a pagar</h5>
-                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <p>¿Cancelar el título <strong>{{ p.concepto }}</strong> de <strong>{{ p.proveedor }}</strong>?</p>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                                        <input type="text" class="form-control" name="motivo" required placeholder="Ej: Factura anulada por proveedor">
-                                    </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Volver</button>
-                                    <button type="submit" class="btn btn-danger fw-bold">Cancelar título</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-                {% else %}
-                <tr><td colspan="12" class="text-center py-4 text-muted">No hay cuentas a pagar que coincidan con los filtros.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                    {% else %}
+                    <tr><td colspan="12" class="text-center py-4 text-muted">No hay cuentas a pagar que coincidan con los filtros.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -546,6 +566,121 @@ const BLOQUEOS_ACTIVOS_CXP = [
     {% endfor %}
 ];
 
+let gruposExpandidosManual = false;
+
+function formatearMonedaCxP(val, mon) {
+    const n = parseFloat(val) || 0;
+    const simb = mon === 'PYG' ? '₲' : (mon === 'USD' ? 'US$' : 'R$');
+    if (mon === 'PYG') {
+        return `${simb} ${Math.round(n).toLocaleString('es-PY')}`;
+    }
+    return `${simb} ${n.toFixed(2)}`;
+}
+
+function agruparRecurrentesCxP(forzarExpandir = null) {
+    const tbody = document.getElementById('cxpCuerpoTabla');
+    if (!tbody) return;
+
+    tbody.querySelectorAll('tr.cxp-grupo-row').forEach(r => r.remove());
+
+    const items = Array.from(tbody.querySelectorAll('tr.cxp-item-row'));
+    const mapas = new Map();
+
+    items.forEach(tr => {
+        const key = tr.getAttribute('data-grupo') || '';
+        if (!mapas.has(key)) mapas.set(key, []);
+        mapas.get(key).push(tr);
+    });
+
+    let idxGrupo = 0;
+    mapas.forEach((filas, key) => {
+        if (filas.length >= 2) {
+            idxGrupo++;
+            const gid = `grupo-cxp-${idxGrupo}`;
+            const primera = filas[0];
+            const ultima = filas[filas.length - 1];
+            const proveedor = primera.children[0]?.textContent.trim() || '';
+            const conceptoBase = (primera.children[1]?.textContent.trim() || '').replace(/\s*\(\d+\/\d+\)\s*$/, '');
+            const categoriaHtml = primera.children[2]?.innerHTML || '';
+            const mon = primera.getAttribute('data-moneda') || 'PYG';
+            const vencIni = primera.getAttribute('data-venc') || '';
+            const vencFin = ultima.getAttribute('data-venc') || '';
+
+            let sumMonto = 0, sumPagado = 0, sumSaldo = 0;
+            filas.forEach(f => {
+                sumMonto += parseFloat(f.getAttribute('data-monto')) || 0;
+                sumPagado += parseFloat(f.getAttribute('data-pagado')) || 0;
+                sumSaldo += parseFloat(f.getAttribute('data-saldo')) || 0;
+            });
+
+            const mostrarHijos = forzarExpandir !== null ? forzarExpandir : gruposExpandidosManual;
+
+            const trGrupo = document.createElement('tr');
+            trGrupo.className = 'cxp-grupo-row';
+            trGrupo.setAttribute('data-gid', gid);
+            trGrupo.innerHTML = `
+                <td class="fw-bold">${proveedor}</td>
+                <td>
+                    <button type="button" class="btn btn-outline-primary cxp-btn-toggle-grupo me-1" onclick="toggleGrupoIndividualCxP('${gid}', this)">
+                        ${mostrarHijos ? '−' : '+'} ${filas.length} meses
+                    </button>
+                    <span class="fw-semibold">${conceptoBase}</span>
+                </td>
+                <td>${categoriaHtml}</td>
+                <td class="small text-muted">${vencIni} → ${vencFin}</td>
+                <td><span class="badge bg-secondary-subtle text-dark">${mon}</span></td>
+                <td class="text-end fw-bold">${formatearMonedaCxP(sumMonto, mon)}</td>
+                <td class="text-end text-success fw-bold">${formatearMonedaCxP(sumPagado, mon)}</td>
+                <td class="text-end ${sumSaldo > 0 ? 'text-danger' : 'text-muted'} fw-bold">${formatearMonedaCxP(sumSaldo, mon)}</td>
+                <td class="text-center"><span class="badge bg-info text-dark">Recurrente</span></td>
+                <td>-</td>
+                <td>-</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="toggleGrupoIndividualCxP('${gid}', this.closest('tr').querySelector('.cxp-btn-toggle-grupo'))">
+                        ${mostrarHijos ? 'Ocultar' : 'Ver cuotas'}
+                    </button>
+                </td>
+            `;
+
+            tbody.insertBefore(trGrupo, primera);
+            filas.forEach(f => {
+                f.classList.add('cxp-hijo-row');
+                f.setAttribute('data-parent-gid', gid);
+                f.style.display = mostrarHijos ? '' : 'none';
+            });
+        } else {
+            filas.forEach(f => {
+                f.classList.remove('cxp-hijo-row');
+                f.removeAttribute('data-parent-gid');
+                f.style.display = '';
+            });
+        }
+    });
+}
+
+function toggleGrupoIndividualCxP(gid, btnToggle) {
+    const tbody = document.getElementById('cxpCuerpoTabla');
+    if (!tbody) return;
+    const hijos = tbody.querySelectorAll(`tr.cxp-hijo-row[data-parent-gid="${gid}"]`);
+    if (!hijos.length) return;
+    const estanOcultos = hijos[0].style.display === 'none';
+    hijos.forEach(h => {
+        h.style.display = estanOcultos ? '' : 'none';
+    });
+    if (btnToggle) {
+        const total = hijos.length;
+        btnToggle.textContent = estanOcultos ? `− ${total} meses` : `+ ${total} meses`;
+    }
+    const rowGrupo = tbody.querySelector(`tr.cxp-grupo-row[data-gid="${gid}"]`);
+    const btnVer = rowGrupo?.querySelector('td:last-child button');
+    if (btnVer) btnVer.textContent = estanOcultos ? 'Ocultar' : 'Ver cuotas';
+}
+
+function toggleTodosGruposCxP() {
+    gruposExpandidosManual = !gruposExpandidosManual;
+    agruparRecurrentesCxP(gruposExpandidosManual);
+}
+
 function toggleRecurrenciaCxP() {
     const chk = document.getElementById('chkRepetirMensual');
     const blk = document.getElementById('bloqueMesesRecurrencia');
@@ -715,6 +850,7 @@ function limpiarFormatoCxP() {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+    agruparRecurrentesCxP(false);
     document.querySelectorAll('.select-pago-devolver-cxp').forEach(sel => filtrarCuentasDevolucionCxP(sel));
 
     const form = document.getElementById('cxpFilterForm');
