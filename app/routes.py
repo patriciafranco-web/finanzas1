@@ -2219,8 +2219,8 @@ def agregar_cxp():
         flash('Acceso no autorizado.', 'danger')
         return redirect(url_for('main.cxp_vista'))
     
-    proveedor = request.form.get('proveedor')
-    concepto = request.form.get('concepto')
+    proveedor = (request.form.get('proveedor') or '').strip()
+    concepto = (request.form.get('concepto') or '').strip()
     categoria_id = int(request.form.get('categoria_id')) if request.form.get('categoria_id') else None
     moneda = request.form.get('moneda', 'PYG')
     metodo_pago = request.form.get('metodo_pago', '-')
@@ -2228,24 +2228,70 @@ def agregar_cxp():
     fecha_venc_str = request.form.get('fecha_vencimiento')
     fecha_vencimiento = datetime.strptime(fecha_venc_str, '%Y-%m-%d') if fecha_venc_str else datetime.utcnow()
 
+    repetir_mensual = bool(request.form.get('repetir_mensual'))
+    try:
+        meses_rec = int(request.form.get('meses_recurrencia') or 1)
+    except (TypeError, ValueError):
+        meses_rec = 1
+    cantidad_meses = max(2, min(meses_rec, 60)) if repetir_mensual else 1
+
     if proveedor and monto > 0:
-        db.session.add(CuentaPorPagar(
-            proveedor=proveedor,
-            concepto=concepto,
-            categoria_id=categoria_id,
-            moneda=moneda,
-            metodo_pago='-',
-            cuenta_nombre='-',
-            monto=monto,
-            pagado=0.0,
-            saldo=monto,
-            fecha_factura=datetime.utcnow(),
-            fecha_vencimiento=fecha_vencimiento,
-            estado='Pendiente'
-        ))
+        for i in range(cantidad_meses):
+            venc_i = sumar_meses(fecha_vencimiento, i)
+            concepto_i = f"{concepto} ({i + 1}/{cantidad_meses})" if cantidad_meses > 1 else concepto
+            db.session.add(CuentaPorPagar(
+                proveedor=proveedor,
+                concepto=concepto_i,
+                categoria_id=categoria_id,
+                moneda=moneda,
+                metodo_pago=metodo_pago,
+                cuenta_nombre='-',
+                monto=monto,
+                pagado=0.0,
+                saldo=monto,
+                fecha_factura=datetime.utcnow(),
+                fecha_vencimiento=venc_i,
+                estado='Pendiente'
+            ))
         db.session.commit()
-        flash('Cuenta a pagar registrada exitosamente.', 'success')
+        if cantidad_meses > 1:
+            flash(f'{cantidad_meses} cuentas a pagar mensuales registradas exitosamente.', 'success')
+        else:
+            flash('Cuenta a pagar registrada exitosamente.', 'success')
         
+    return redirect(url_for('main.cxp_vista'))
+
+@bp.route('/editar-cxp/<int:id>', methods=['POST'])
+@login_required
+def editar_cxp(id):
+    if current_user.username.lower() == 'recepcion':
+        flash('Acceso no autorizado.', 'danger')
+        return redirect(url_for('main.cxp_vista'))
+
+    cxp = CuentaPorPagar.query.get_or_404(id)
+    proveedor = (request.form.get('proveedor') or cxp.proveedor or '').strip()
+    concepto = (request.form.get('concepto') or cxp.concepto or '').strip()
+    categoria_id = int(request.form.get('categoria_id')) if request.form.get('categoria_id') else None
+    moneda = request.form.get('moneda', cxp.moneda or 'PYG')
+    metodo_pago = request.form.get('metodo_pago', cxp.metodo_pago or '-')
+    nuevo_monto = limpiar_monto(request.form.get('monto') if request.form.get('monto') is not None else cxp.monto)
+    fecha_venc_str = request.form.get('fecha_vencimiento')
+
+    if proveedor:
+        cxp.proveedor = proveedor
+    if concepto:
+        cxp.concepto = concepto
+    cxp.categoria_id = categoria_id
+    cxp.moneda = moneda
+    cxp.metodo_pago = metodo_pago
+    if nuevo_monto > 0:
+        cxp.monto = nuevo_monto
+    if fecha_venc_str:
+        cxp.fecha_vencimiento = datetime.strptime(fecha_venc_str, '%Y-%m-%d')
+
+    recalcular_estado_cxp(cxp)
+    db.session.commit()
+    flash('Cuenta a pagar actualizada correctamente.', 'success')
     return redirect(url_for('main.cxp_vista'))
 
 @bp.route('/pagar-cxp/<int:id>', methods=['POST'])
