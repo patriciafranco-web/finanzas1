@@ -118,6 +118,7 @@
     'use strict';
 
     var D = {
+      idioma: 'es',
       usuarioId: 'anonimo',
       usuario: '',
       empresa: 'Medysis PY',
@@ -140,6 +141,10 @@
         '¡Por un próspero 2027 junto a {empresa} y {producto}!'
       ],
       firma: 'Con aprecio, el equipo de {empresa}',
+      textoOmitir: 'Omitir',
+      textoPistaRegalo: 'Toca el regalo para abrirlo',
+      textoAvisoSobre: 'Tocá el sello de cera para desplegar el sobre',
+      textoCerrarCarta: 'Cerrar y continuar',
       esquina: 'derecha',
       luces: true,
       nieve: true,
@@ -157,6 +162,27 @@
       maxVistas: 3,
       apagado: false,
       zIndex: 9000
+    };
+
+    var TEXTOS_PT = {
+      titulo: 'Feliz Natal!',
+      tituloAnoNuevo: 'Feliz Ano Novo 2027!',
+      saludo: '',
+      mensaje: [
+        'Na {empresa}, queremos agradecer a sua dedicação, o seu compromisso e o cuidado com que acompanha cada dia a gestão financeira. O seu trabalho faz uma diferença real.',
+        'Que este Natal traga paz, saúde e muita prosperidade, e que o próximo ano chegue com crescimento, clareza nas finanças e grandes conquistas.',
+        'Obrigado por confiar na {empresa} e por trabalhar todos os dias no {producto}.'
+      ],
+      mensajeAnoNuevo: [
+        'Na {empresa}, celebramos o encerramento de um ano de trabalho conjunto e agradecemos o seu compromisso contínuo com a gestão financeira.',
+        'Que este 2027 traga saúde, estabilidade, abundância e excelentes resultados financeiros para você e sua equipe.',
+        'Por um próspero 2027 com a {empresa} e o {producto}!'
+      ],
+      firma: 'Com carinho e apreço, equipe {empresa}',
+      textoOmitir: 'Pular',
+      textoPistaRegalo: 'Toque no presente para abrir',
+      textoAvisoSobre: 'Toque no selo de cera para abrir o envelope',
+      textoCerrarCarta: 'Fechar e continuar'
     };
 
     var CSS = `
@@ -350,31 +376,41 @@
       return 'navidad';
     }
 
-    function textoCuentaRegresiva(modo){
+    function textoCuentaRegresiva(modo, idioma){
+      var esPt = idioma === 'pt';
       var now=new Date();
       var yr=now.getFullYear();
       var target = modo==='anonuevo'
         ? new Date(now.getMonth()===11 ? yr+1 : yr, 0, 1, 0, 0, 0)
         : new Date(yr, 11, 25, 0, 0, 0);
       var diff=target.getTime()-now.getTime();
-      if(diff<=0)return modo==='anonuevo'?'¡Año Nuevo 2027!':'¡Feliz Navidad!';
+      if(diff<=0){
+        if(esPt)return modo==='anonuevo'?'Feliz Ano Novo 2027!':'Feliz Natal!';
+        return modo==='anonuevo'?'¡Año Nuevo 2027!':'¡Feliz Navidad!';
+      }
       var dias=Math.floor(diff/86400000);
       var horas=Math.floor((diff%86400000)/3600000);
+      if(esPt){
+        return modo==='anonuevo'
+          ? 'Faltam '+dias+'d '+horas+'h para 2027'
+          : 'Faltam '+dias+'d '+horas+'h para o Natal';
+      }
       return modo==='anonuevo'
         ? 'Faltan '+dias+'d '+horas+'h para 2027'
         : 'Faltan '+dias+'d '+horas+'h para Navidad';
     }
 
     function cfgPorTemporada(cfg){
-      var modo=resolverTemporada(cfg);
+      var base = cfg.idioma === 'pt' ? Object.assign({}, cfg, TEXTOS_PT) : cfg;
+      var modo=resolverTemporada(base);
       if(modo==='anonuevo'){
-        return Object.assign({},cfg,{
+        return Object.assign({},base,{
           _modoTemporada:'anonuevo',
-          titulo:cfg.tituloAnoNuevo||'¡Feliz Año Nuevo 2027!',
-          mensaje:cfg.mensajeAnoNuevo||cfg.mensaje
+          titulo:base.tituloAnoNuevo||(base.idioma==='pt'?'Feliz Ano Novo 2027!':'¡Feliz Año Nuevo 2027!'),
+          mensaje:base.mensajeAnoNuevo||base.mensaje
         });
       }
-      return Object.assign({},cfg,{_modoTemporada:'navidad'});
+      return Object.assign({},base,{_modoTemporada:'navidad'});
     }
 
     function santa(modo){
@@ -550,6 +586,7 @@
     }
 
     function sobreHTML(cfg){
+      var esPt = cfg.idioma === 'pt';
       var marca = esc(cfg.empresa || 'Medysis PY');
       var emblema = cfg.logoSello
         ? '<img class="nv-sello-img" src="'+esc(cfg.logoSello)+'" alt="'+marca+'" onerror="this.style.display=\'none\'">'
@@ -558,39 +595,44 @@
             '<path d="M14 7V21M7 14H21" stroke="#ffe9a0" stroke-width="2.4" stroke-linecap="round"/>'+
           '</svg>';
       return '<div class="nv-sobre-wrap" aria-hidden="true">'+
-        '<div class="nv-sobre" role="button" tabindex="0" aria-label="Abrir sobre sellado">'+
+        '<div class="nv-sobre" role="button" tabindex="0" aria-label="'+(esPt?'Abrir envelope lacrado':'Abrir sobre sellado')+'">'+
           '<div class="nv-sobre-solapa"></div>'+
           '<div class="nv-sobre-bolsillo"></div>'+
-          '<button class="nv-sello-cera" type="button" aria-label="Romper sello de cera y desplegar carta">'+
+          '<button class="nv-sello-cera" type="button" aria-label="'+(esPt?'Romper selo de cera e abrir carta':'Romper sello de cera y desplegar carta')+'">'+
             emblema+
             '<span class="nv-sello-marca">'+marca+'</span>'+
           '</button>'+
         '</div>'+
-        '<div class="nv-sobre-aviso">Tocá el sello de cera para desplegar el sobre</div>'+
+        '<div class="nv-sobre-aviso">'+esc(cfg.textoAvisoSobre)+'</div>'+
       '</div>';
     }
 
     function cartaHTML(cfg){
+      var esPt = cfg.idioma === 'pt';
       function rep(s){return esc(s).replace(/\{empresa\}/g,esc(cfg.empresa)).replace(/\{usuario\}/g,esc(cfg.usuario)).replace(/\{producto\}/g,esc(cfg.producto));}
-      var ps=[cfg.saludo||(cfg.usuario?'Hola {usuario}:':'Hola equipo:')].concat(cfg.mensaje);
+      var saludoDef = cfg.usuario
+        ? (esPt ? 'Olá {usuario}:' : 'Hola {usuario}:')
+        : (esPt ? 'Olá equipe:' : 'Hola equipo:');
+      var ps=[cfg.saludo||saludoDef].concat(cfg.mensaje);
       return '<article class="nv-carta" tabindex="-1">'+
         '<svg viewBox="-20 -20 40 40" aria-hidden="true"><g stroke="#c9a227" stroke-width="2.6" stroke-linecap="round"><path d="M0-16V16M-14-8L14 8M-14 8L14-8"/></g></svg>'+
         '<h2 id="nv-t">'+rep(cfg.titulo)+'</h2>'+
         ps.map(function(p){return '<p>'+rep(p)+'</p>';}).join('')+
         '<p class="nv-firma">'+rep(cfg.firma)+'</p>'+
-        '<button class="nv-cerrar" type="button">Cerrar y continuar</button></article>';
+        '<button class="nv-cerrar" type="button">'+esc(cfg.textoCerrarCarta)+'</button></article>';
     }
 
     function intro(cfg, fin){
+      var esPt = cfg.idioma === 'pt';
       var previo=document.activeElement;
       var f=$('<div class="nv-fondo" role="dialog" aria-modal="true" aria-labelledby="nv-t">'+
         '<canvas class="nv-conf"></canvas>'+
-        '<button class="nv-omitir" type="button">Omitir</button>'+
+        '<button class="nv-omitir" type="button">'+esc(cfg.textoOmitir)+'</button>'+
         '<div class="nv-escena nv-camina"><div class="nv-luz"></div>'+santa('lleva')+
         (cfg.renos?'<div class="nv-reno nv-r1">'+reno(1)+'</div><div class="nv-reno nv-r2">'+reno(2)+'</div>':'')+
         copos([['-8%','8%',0,16],['92%','14%',.7,20],['14%','-2%',1.4,14],['104%','56%',2,16],['-12%','52%',2.6,18],['60%','-7%',1.1,14]])+
-        '<button class="nv-regalo" type="button" aria-label="Abrir el regalo"></button>'+
-        '<div class="nv-pista">Toca el regalo para abrirlo</div></div>'+
+        '<button class="nv-regalo" type="button" aria-label="'+(esPt?'Abrir o presente':'Abrir el regalo')+'"></button>'+
+        '<div class="nv-pista">'+esc(cfg.textoPistaRegalo)+'</div></div>'+
         sobreHTML(cfg)+cartaHTML(cfg)+'</div>');
       document.body.appendChild(f);
       var escena=f.querySelector('.nv-escena'),btn=f.querySelector('.nv-regalo'),
@@ -733,11 +775,11 @@
 
       var badgeCuenta=null;
       if(cfg.cuentaRegresiva){
-        badgeCuenta=$('<div class="nv-cuenta '+lado+'" aria-hidden="true">'+textoCuentaRegresiva(cfg._modoTemporada)+'</div>');
+        badgeCuenta=$('<div class="nv-cuenta '+lado+'" aria-hidden="true">'+textoCuentaRegresiva(cfg._modoTemporada, cfg.idioma)+'</div>');
         document.body.appendChild(badgeCuenta);
         els.push(badgeCuenta);
         timerCuenta=setInterval(function(){
-          if(badgeCuenta)badgeCuenta.textContent=textoCuentaRegresiva(cfg._modoTemporada);
+          if(badgeCuenta)badgeCuenta.textContent=textoCuentaRegresiva(cfg._modoTemporada, cfg.idioma);
         },60000);
       }
 
@@ -845,10 +887,11 @@
     <script>
       (function () {
         var rawUser = "{% if current_user.is_authenticated %}{{ current_user.username | e }}{% endif %}";
-        var limpio = (rawUser || '').trim();
+        var limpio = (rawUser || '').trim().toLowerCase();
+        var esNadia = limpio === 'nadia.bortolace' || limpio === 'nadia';
         var formateado = '';
         if (limpio) {
-          if (limpio.toLowerCase() === 'recepcion') {
+          if (limpio === 'recepcion') {
             formateado = 'Recepción';
           } else {
             formateado = limpio
@@ -860,7 +903,8 @@
           }
         }
         Navidad.iniciar({
-          usuarioId: limpio ? limpio.toLowerCase() : 'medysis-general',
+          idioma: esNadia ? 'pt' : 'es',
+          usuarioId: limpio || 'medysis-general',
           usuario: formateado,
           empresa: 'Medysis PY',
           producto: 'AeternaFin',
