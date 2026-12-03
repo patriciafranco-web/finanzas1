@@ -2006,6 +2006,9 @@ def devolver_cobro_cxc(id):
         return redirect(url_for('main.cxc_vista'))
 
     tx_orig = Transaccion.query.get(tx_origen_id) if tx_origen_id else None
+    if tx_orig and tx_orig.cxc_id != cxc.id:
+        tx_orig = None
+
     cuenta = Cuenta.query.get_or_404(cuenta_id or (tx_orig.cuenta_id if tx_orig else cxc.cuenta_id))
 
     msg_bloq = verificar_bloqueo_fecha(fecha_dev, cuenta.id)
@@ -2020,8 +2023,30 @@ def devolver_cobro_cxc(id):
         flash('El monto a devolver no es válido o supera lo pagado en la cuota.', 'danger')
         return redirect(url_for('main.cxc_vista'))
 
+    if tx_orig:
+        max_tx_gs = (
+            tx_orig.equivalente_gs
+            if (tx_orig.equivalente_gs and tx_orig.equivalente_gs > 0)
+            else ((tx_orig.monto or 0.0) * (tx_orig.cotizacion or 1.0))
+        )
+        devoluciones_previas_tx = Transaccion.query.filter(
+            Transaccion.cxc_id == cxc.id,
+            Transaccion.es_devolucion.is_(True),
+            Transaccion.observacion.ilike(f"%[Pago #{tx_orig.id}]%")
+        ).all()
+        ya_devuelto_tx_gs = sum(
+            (d.equivalente_gs if (d.equivalente_gs and d.equivalente_gs > 0) else ((d.monto or 0.0) * (d.cotizacion or 1.0)))
+            for d in devoluciones_previas_tx
+        )
+        disponible_tx_gs = max(0.0, max_tx_gs - ya_devuelto_tx_gs)
+        if equivalente_gs > (disponible_tx_gs + 10):
+            flash('El monto a devolver supera el saldo disponible del pago seleccionado.', 'danger')
+            return redirect(url_for('main.cxc_vista'))
+
+    ref_pago = f" [Pago #{tx_orig.id}]" if tx_orig else ""
+
     db.session.add(Transaccion(
-        descripcion=f"Devolución de pago: {cxc.concepto} ({motivo})",
+        descripcion=f"Devolución de pago{ref_pago}: {cxc.concepto} ({motivo})",
         tipo='Salida',
         moneda=cuenta.moneda,
         monto=monto_devolver,
@@ -2034,7 +2059,7 @@ def devolver_cobro_cxc(id):
         venta_id=cxc.venta_id,
         metodo_pago=tx_orig.metodo_pago if tx_orig else 'Transferencia',
         fecha=fecha_dev,
-        observacion=f"Motivo devolución: {motivo}",
+        observacion=f"Motivo devolución{ref_pago}: {motivo}",
         es_devolucion=True,
         usuario=current_user.username
     ))
