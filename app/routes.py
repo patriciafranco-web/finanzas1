@@ -1410,6 +1410,7 @@ def agregar_venta_completa():
     paquete_id = int(request.form.get('paquete_id')) if request.form.get('paquete_id') else None
     forma_pago = request.form.get('forma_pago', 'Cuotas (CxC)')
     num_cuotas = max(1, int(request.form.get('num_cuotas') or 1))
+    descuento_venta = max(0.0, limpiar_monto(request.form.get('descuento') or 0.0))
     fecha_str = request.form.get('fecha')
     fecha_venta = datetime.strptime(fecha_str, '%Y-%m-%d') if fecha_str else datetime.utcnow()
 
@@ -1443,9 +1444,13 @@ def agregar_venta_completa():
                 avulsos_seleccionados.append({'servicio': srv, 'cantidad': cant})
 
     if precio_total > 0:
-        iva = round(precio_total / 11.0, 2)
-        tarifa_pasarela = round(precio_total * 0.033, 2) if ('Crédito' in forma_pago or 'Tarjeta' in forma_pago) else 0.0
-        ganancia_plan = round(precio_total - iva - tarifa_pasarela - costo_servicios, 2)
+        if descuento_venta > precio_total:
+            descuento_venta = precio_total
+        total_neto = round(precio_total - descuento_venta, 2)
+
+        iva = round(total_neto / 11.0, 2)
+        tarifa_pasarela = round(total_neto * 0.033, 2) if ('Crédito' in forma_pago or 'Tarjeta' in forma_pago) else 0.0
+        ganancia_plan = round(total_neto - iva - tarifa_pasarela - costo_servicios, 2)
         
         conceptos_desc = []
         if paquete:
@@ -1466,9 +1471,10 @@ def agregar_venta_completa():
             num_cuotas=num_cuotas,
             cuenta_nombre='-',
             subtotal=precio_total,
-            total=precio_total,
+            descuento=descuento_venta,
+            total=total_neto,
             pagado=0.0,
-            saldo=precio_total,
+            saldo=total_neto,
             estado='Pendiente',
             iva=iva,
             tarifa_pasarela=tarifa_pasarela,
@@ -1492,8 +1498,8 @@ def agregar_venta_completa():
                 subtotal=item['servicio'].precio * item['cantidad']
             ))
 
-        cuota_base = int(precio_total // num_cuotas)
-        resto = precio_total - (cuota_base * num_cuotas)
+        cuota_base = int(total_neto // num_cuotas)
+        resto = total_neto - (cuota_base * num_cuotas)
 
         for i in range(1, num_cuotas + 1):
             valor_cuota = cuota_base + (resto if i == num_cuotas else 0)
