@@ -342,6 +342,9 @@
                 <h6 class="fw-bold text-secondary mb-2">Resultado Financiero Guardado en la Venta</h6>
                 <div class="bg-light p-3 rounded mb-3">
                     <div class="d-flex justify-content-between mb-1"><span>Facturación:</span> <strong>₲ {{ "{:,.0f}".format(v.total or 0).replace(',', '.') }}</strong></div>
+                    {% if (v.descuento or 0) > 0 %}
+                    <div class="d-flex justify-content-between mb-1 text-warning"><span>(-) Descuento aplicado:</span> <strong>₲ {{ "{:,.0f}".format(v.descuento or 0).replace(',', '.') }}</strong></div>
+                    {% endif %}
                     <div class="d-flex justify-content-between mb-1 text-danger"><span>(-) IVA (precio ÷ 11):</span> <strong>₲ {{ "{:,.0f}".format(v.iva or 0).replace(',', '.') }}</strong></div>
                     <div class="d-flex justify-content-between mb-1 text-danger"><span>(-) Tarifa de tarjeta (3,3%):</span> <strong>₲ {{ "{:,.0f}".format(v.tarifa_pasarela or 0).replace(',', '.') }}</strong></div>
                     <div class="d-flex justify-content-between mb-1 text-danger"><span>(-) Costo de los servicios:</span> <strong>₲ {{ "{:,.0f}".format(v.costo_servicios or 0).replace(',', '.') }}</strong></div>
@@ -473,7 +476,7 @@
                             </div>
 
                             <div class="row">
-                                <div class="col-md-6 mb-3">
+                                <div class="col-md-5 mb-3">
                                     <label class="form-label fw-bold">Forma de Pago</label>
                                     <select class="form-select" name="forma_pago" id="formaPagoSelect" onchange="actualizarDatosPaquete()" required>
                                         <option value="Efectivo">Efectivo</option>
@@ -484,18 +487,17 @@
                                 </div>
                                 <div class="col-md-3 mb-3">
                                     <label class="form-label fw-bold">Nº de Cuotas</label>
-                                    <input type="number" class="form-control" name="num_cuotas" id="inputCuotas" value="1" min="1" max="24" required>
+                                    <input type="number" class="form-control" name="num_cuotas" id="inputCuotas" value="1" min="1" max="24" oninput="actualizarDatosPaquete()" required>
                                 </div>
-                                <div class="col-md-3 mb-3">
-                                    <label class="form-label fw-bold">Entrada (Gs.)</label>
-                                    <input type="text" class="form-control moneda-input" id="inputEntradaVisual" value="0">
-                                    <input type="hidden" name="monto_pagado" id="inputEntradaReal" value="0">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-bold">Descuento (Gs.)</label>
+                                    <input type="number" class="form-control" name="descuento" id="inputDescuentoVenta" value="0" min="0" step="any" oninput="actualizarDatosPaquete()">
                                 </div>
                             </div>
 
                             <div class="card bg-light border p-3 mb-2">
                                 <h6 class="fw-bold text-secondary mb-1"><i class="fas fa-calendar-alt me-1"></i> Cuotas generadas en Cuentas por Cobrar (CxC)</h6>
-                                <p class="text-muted small mb-0">La cuenta y la moneda se eligen al cobrar cada cuota.</p>
+                                <p class="text-muted small mb-0" id="lblResumenCuotasVenta">Las cuotas se calculan sobre el total neto y se cobran individualmente en CxC.</p>
                             </div>
                         </div>
 
@@ -506,7 +508,15 @@
                                 </div>
                                 <div class="card-body">
                                     <div class="d-flex justify-content-between mb-2">
-                                        <span class="text-muted">Facturación:</span>
+                                        <span class="text-muted">Subtotal bruto:</span>
+                                        <strong id="lblSubtotalBruto">₲ 0</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2 text-warning">
+                                        <span>(-) Descuento:</span>
+                                        <strong id="lblDescuentoVenta">₲ 0</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <span class="text-muted">Facturación neta:</span>
                                         <strong id="lblFacturacion">₲ 0</strong>
                                     </div>
                                     {% if current_user.username.lower() != 'recepcion' %}
@@ -609,12 +619,12 @@ function agregarServicioAvulso() {
 
 function actualizarDatosPaquete() {
     let select = document.getElementById('paqueteSelect');
-    let precioTotal = 0;
+    let precioBruto = 0;
     let costoTotal = 0;
 
     if (select && select.selectedIndex !== -1) {
         let opt = select.options[select.selectedIndex];
-        precioTotal += parseFloat(opt.getAttribute('data-precio')) || 0;
+        precioBruto += parseFloat(opt.getAttribute('data-precio')) || 0;
         costoTotal += parseFloat(opt.getAttribute('data-costo')) || 0;
     }
 
@@ -624,21 +634,40 @@ function actualizarDatosPaquete() {
         if (selSrv && selSrv.selectedIndex > 0) {
             let optSrv = selSrv.options[selSrv.selectedIndex];
             let cant = parseInt(cantInput.value, 10) || 1;
-            precioTotal += (parseFloat(optSrv.getAttribute('data-precio')) || 0) * cant;
+            precioBruto += (parseFloat(optSrv.getAttribute('data-precio')) || 0) * cant;
             costoTotal += (parseFloat(optSrv.getAttribute('data-costo')) || 0) * cant;
         }
     });
 
+    const descInput = document.getElementById('inputDescuentoVenta');
+    let descuento = Math.max(0, parseFloat(descInput?.value) || 0);
+    if (descuento > precioBruto) descuento = precioBruto;
+
+    let precioNeto = Math.max(0, precioBruto - descuento);
+    let numCuotas = Math.max(1, parseInt(document.getElementById('inputCuotas')?.value, 10) || 1);
+    let cuotaBase = Math.floor(precioNeto / numCuotas);
+
     let formaPagoSelect = document.getElementById('formaPagoSelect');
     let formaPago = formaPagoSelect ? formaPagoSelect.value.toLowerCase() : '';
 
-    let iva = Math.round(precioTotal / 11);
-    let tarifa = (formaPago.includes('crédito') || formaPago.includes('tarjeta')) ? Math.round(precioTotal * 0.033) : 0;
-    let gananciaPlan = Math.round(precioTotal - iva - tarifa - costoTotal);
-    let porcMargen = precioTotal > 0 ? (gananciaPlan / precioTotal) * 100 : 0;
+    let iva = Math.round(precioNeto / 11);
+    let tarifa = (formaPago.includes('crédito') || formaPago.includes('tarjeta')) ? Math.round(precioNeto * 0.033) : 0;
+    let gananciaPlan = Math.round(precioNeto - iva - tarifa - costoTotal);
+    let porcMargen = precioNeto > 0 ? (gananciaPlan / precioNeto) * 100 : 0;
+
+    const lblSub = document.getElementById('lblSubtotalBruto');
+    if (lblSub) lblSub.innerText = '₲ ' + Math.round(precioBruto).toLocaleString('es-PY');
+
+    const lblDesc = document.getElementById('lblDescuentoVenta');
+    if (lblDesc) lblDesc.innerText = '₲ ' + Math.round(descuento).toLocaleString('es-PY');
 
     const lblFact = document.getElementById('lblFacturacion');
-    if (lblFact) lblFact.innerText = '₲ ' + Math.round(precioTotal).toLocaleString('es-PY');
+    if (lblFact) lblFact.innerText = '₲ ' + Math.round(precioNeto).toLocaleString('es-PY');
+
+    const lblResCuotas = document.getElementById('lblResumenCuotasVenta');
+    if (lblResCuotas && precioNeto > 0) {
+        lblResCuotas.innerText = `${numCuotas} cuota(s) de ~₲ ${cuotaBase.toLocaleString('es-PY')} sobre un total neto de ₲ ${Math.round(precioNeto).toLocaleString('es-PY')}.`;
+    }
 
     const lblIva = document.getElementById('lblIva');
     if (lblIva) lblIva.innerText = '₲ ' + iva.toLocaleString('es-PY');
@@ -655,7 +684,7 @@ function actualizarDatosPaquete() {
         if (lblGan) lblGan.innerText = '₲ ' + gananciaPlan.toLocaleString('es-PY');
         lblPorc.innerText = porcMargen.toFixed(1).replace('.', ',') + '% del precio';
     } else if (lblGan) {
-        lblGan.innerText = '₲ ' + Math.round(precioTotal).toLocaleString('es-PY');
+        lblGan.innerText = '₲ ' + Math.round(precioNeto).toLocaleString('es-PY');
     }
 }
 
