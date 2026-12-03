@@ -71,9 +71,9 @@
     </div>
 </form>
 
-<!-- Tabla Principal de Cuentas a Pagar -->
+<!-- Tabla Principal de Cuentas a Pagar (expandida) -->
 <div class="card shadow-sm">
-    <div class="card-body p-0 table-responsive">
+    <div class="card-body p-0">
         <table class="table table-hover mb-0 align-middle">
             <thead class="table-light">
                 <tr>
@@ -130,6 +130,14 @@
                                 Acciones
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                <!-- Editar cuenta a pagar -->
+                                <li>
+                                    <button class="dropdown-item text-primary" type="button"
+                                            data-bs-toggle="modal" data-bs-target="#modalEditarCxP{{ p.id }}">
+                                        <i class="fa-solid fa-pen me-1"></i> Editar
+                                    </button>
+                                </li>
+
                                 <!-- 1. Pagar: disponible en Pendiente y Parcial -->
                                 <li>
                                     {% if p.estado in ('Pendiente', 'Parcial') and saldo_p > 0 %}
@@ -181,6 +189,74 @@
                         </div>
                     </td>
                 </tr>
+
+                <!-- Modal Editar CxP -->
+                <div class="modal fade" id="modalEditarCxP{{ p.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <form action="{{ url_for('main.editar_cxp', id=p.id) }}" method="POST">
+                                <div class="modal-header bg-primary text-white">
+                                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen me-1"></i> Editar Cuenta a Pagar</h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">Proveedor *</label>
+                                            <input type="text" class="form-control" name="proveedor" value="{{ p.proveedor }}" required>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">Concepto *</label>
+                                            <input type="text" class="form-control" name="concepto" value="{{ p.concepto }}" required>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 mb-3">
+                                            <label class="form-label fw-bold">Categoría del Gasto</label>
+                                            <select class="form-select" name="categoria_id">
+                                                <option value="">Selecciona una categoría...</option>
+                                                {% for cat in categorias %}
+                                                <option value="{{ cat.id }}" {% if p.categoria_id == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 mb-3">
+                                            <label class="form-label fw-bold">Moneda</label>
+                                            <select class="form-select" name="moneda" required>
+                                                <option value="PYG" {% if mon_p == 'PYG' %}selected{% endif %}>PYG (₲)</option>
+                                                <option value="USD" {% if mon_p == 'USD' %}selected{% endif %}>USD ($)</option>
+                                                <option value="BRL" {% if mon_p == 'BRL' %}selected{% endif %}>BRL (R$)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4 mb-3">
+                                            <label class="form-label fw-bold">Método de Pago</label>
+                                            <select class="form-select" name="metodo_pago">
+                                                <option value="Efectivo" {% if p.metodo_pago == 'Efectivo' %}selected{% endif %}>Efectivo</option>
+                                                <option value="Transferencia" {% if p.metodo_pago == 'Transferencia' %}selected{% endif %}>Transferencia</option>
+                                                <option value="Tarjeta" {% if p.metodo_pago == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
+                                                <option value="Cheque" {% if p.metodo_pago == 'Cheque' %}selected{% endif %}>Cheque</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">Monto Total *</label>
+                                            <input type="number" step="any" class="form-control" name="monto" value="{{ p.monto or 0 }}" required>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label fw-bold">Fecha de Vencimiento *</label>
+                                            <input type="date" class="form-control" name="fecha_vencimiento" value="{{ p.fecha_vencimiento.strftime('%Y-%m-%d') if p.fecha_vencimiento else hoy_str }}" required>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-primary fw-bold">Guardar Cambios</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Modal Devolver Pago CxP -->
                 <div class="modal fade modal-devolver-cxp" id="modalDevolverCxP{{ p.id }}" tabindex="-1">
@@ -340,7 +416,7 @@
     </div>
 </div>
 
-<!-- Modal Nueva Cuenta a Pagar (Con Método de Pago y Sección de Anexos / Comprobantes como estaba antes) -->
+<!-- Modal Nueva Cuenta a Pagar (Con recurrencia mes a mes) -->
 <div class="modal fade" id="modalCxP" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -402,6 +478,22 @@
                         </div>
                     </div>
 
+                    <!-- RECURRENCIA MES A MES -->
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="chkRepetirMensual" name="repetir_mensual" value="1" onchange="toggleRecurrenciaCxP()">
+                            <label class="form-check-label fw-bold" for="chkRepetirMensual">
+                                Repetir esta cuenta mes a mes (recurrencia)
+                            </label>
+                        </div>
+                        <div class="row mt-2" id="bloqueMesesRecurrencia" style="display:none;">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Cantidad de meses a generar (incluyendo el actual)</label>
+                                <input type="number" class="form-control form-control-sm" name="meses_recurrencia" id="inputMesesRecurrencia" min="2" max="60" value="12">
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- SECCIÓN DE ANEXOS / COMPROBANTES -->
                     <div class="mb-3">
                         <label class="form-label fw-bold">Anexos / Comprobantes</label>
@@ -434,6 +526,14 @@ const BLOQUEOS_ACTIVOS_CXP = [
     }{% if not loop.last %},{% endif %}
     {% endfor %}
 ];
+
+function toggleRecurrenciaCxP() {
+    const chk = document.getElementById('chkRepetirMensual');
+    const blk = document.getElementById('bloqueMesesRecurrencia');
+    if (blk && chk) {
+        blk.style.display = chk.checked ? 'flex' : 'none';
+    }
+}
 
 function evaluarBloqueoCxP(fechaStr, cuentaId) {
     if (!fechaStr) return null;
