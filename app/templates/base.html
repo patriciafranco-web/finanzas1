@@ -120,7 +120,7 @@
     var D = {
       usuarioId: 'anonimo',
       usuario: '',
-      empresa: 'Instituto Aeterna',
+      empresa: 'Medysis PY',
       producto: 'AeternaFin',
       logoSello: '',
       logoMarca: '',
@@ -130,14 +130,14 @@
       tituloAnoNuevo: '¡Feliz Año Nuevo 2027!',
       saludo: '',
       mensaje: [
-        'En {empresa} queremos agradecerle su dedicación, su compromiso y el cuidado que brinda cada día. Su trabajo hace una diferencia real en nuestro equipo.',
-        'Que esta Navidad le traiga paz, salud y tiempo junto a quienes más ama, y que el próximo año llegue con nuevos logros y mucha alegría.',
-        'Gracias por ser parte de {empresa} y por trabajar cada día en {producto}.'
+        'En {empresa} queremos agradecerle su dedicación, su compromiso y el orden con el que acompaña cada día la gestión financiera. Su trabajo hace una diferencia real.',
+        'Que esta Navidad le traiga paz, salud y mucha prosperidad, y que el próximo año llegue con crecimiento, claridad en las finanzas y grandes logros.',
+        'Gracias por confiar en {empresa} y por trabajar cada día en {producto}.'
       ],
       mensajeAnoNuevo: [
-        'En {empresa} celebramos el cierre de un año de trabajo compartido y le agradecemos su compromiso constante.',
-        'Que este 2027 traiga salud, bienestar y grandes proyectos cumplidos para usted y su equipo.',
-        '¡Por un excelente 2027 junto a {empresa} y {producto}!'
+        'En {empresa} celebramos el cierre de un año de trabajo compartido y le agradecemos su compromiso constante con la gestión financiera.',
+        'Que este 2027 traiga salud, estabilidad, abundancia y excelentes resultados financieros para usted y su equipo.',
+        '¡Por un próspero 2027 junto a {empresa} y {producto}!'
       ],
       firma: 'Con aprecio, el equipo de {empresa}',
       esquina: 'derecha',
@@ -550,7 +550,7 @@
     }
 
     function sobreHTML(cfg){
-      var marca = esc(cfg.empresa || 'Instituto Aeterna');
+      var marca = esc(cfg.empresa || 'Medysis PY');
       var emblema = cfg.logoSello
         ? '<img class="nv-sello-img" src="'+esc(cfg.logoSello)+'" alt="'+marca+'" onerror="this.style.display=\'none\'">'
         : '<svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">'+
@@ -860,9 +860,9 @@
           }
         }
         Navidad.iniciar({
-          usuarioId: limpio ? limpio.toLowerCase() : 'aeterna-general',
+          usuarioId: limpio ? limpio.toLowerCase() : 'medysis-general',
           usuario: formateado,
-          empresa: 'Instituto Aeterna',
+          empresa: 'Medysis PY',
           producto: 'AeternaFin',
           maxVistas: 3
         });
@@ -871,6 +871,3 @@
     <!-- ===== FIN ANIMACIÓN NAVIDEÑA ===== -->
 </body>
 </html>
-```[cite: 10]
-
-*Verificación:* Guarda y despliega `base.html`; al iniciar sesión como cualquier usuario en **AeternaFin**, la carta lo saludará por su nombre formateado (por ejemplo, `Hola Nadia Bortolace:`) y respetará el límite de vistas configurado por usuario[cite: 10].
