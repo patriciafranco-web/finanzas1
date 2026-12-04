@@ -205,6 +205,7 @@
                         data-fecha="{{ f_venc_iso }}"
                         data-estado="{{ p.estado }}"
                         data-vencido="{{ '1' if esta_vencido else '0' }}"
+                        data-cat-id="{{ p.categoria_id or '' }}"
                         data-categoria="{{ (p.categoria.nombre if p.categoria else '')|lower }}"
                         data-metodo="{{ (p.metodo_pago if (p.pagado or 0) > 0 else '')|lower }}"
                         data-cuenta="{{ (p.cuenta_nombre if (p.pagado or 0) > 0 else '')|lower }}"
@@ -745,6 +746,7 @@ function limpiarFiltrosCxp() {
 function filtrarTablaCxpVivo() {
     const q = (document.getElementById('filtroCxpTexto')?.value || '').trim().toLowerCase();
     const catSel = document.getElementById('filtroCxpCategoria');
+    const catId = catSel ? catSel.value : '';
     const catNombre = (catSel?.options[catSel.selectedIndex]?.getAttribute('data-nombre') || '').toLowerCase();
     const met = (document.getElementById('filtroCxpMetodo')?.value || '').toLowerCase();
     const ctaSel = document.getElementById('filtroCxpCuenta');
@@ -773,6 +775,7 @@ function filtrarTablaCxpVivo() {
         const fecha = tr.getAttribute('data-fecha') || '';
         const estado = tr.getAttribute('data-estado') || '';
         const esVencido = tr.getAttribute('data-vencido') === '1';
+        const rowCatId = tr.getAttribute('data-cat-id') || '';
         const rowCat = tr.getAttribute('data-categoria') || '';
         const rowMet = tr.getAttribute('data-metodo') || '';
         const rowCta = tr.getAttribute('data-cuenta') || '';
@@ -781,7 +784,7 @@ function filtrarTablaCxpVivo() {
 
         let visible = true;
         if (q && !texto.includes(q)) visible = false;
-        if (catNombre && rowCat !== catNombre) visible = false;
+        if (catId && rowCatId !== catId && rowCat !== catNombre) visible = false;
         if (met && rowMet !== met) visible = false;
         if (ctaNombre && rowCta !== ctaNombre) visible = false;
         if (desde && (!fecha || fecha < desde)) visible = false;
