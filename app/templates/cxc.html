@@ -1,23 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-    .tabla-cxc-compacta th,
-    .tabla-cxc-compacta td {
-        padding: 0.45rem 0.45rem !important;
-        font-size: 0.82rem !important;
-        vertical-align: middle;
+    .cxc-table-compact th,
+    .cxc-table-compact td {
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+        font-size: 0.86rem;
+    }
+    .estado-check-menu {
+        min-width: 215px;
+        padding: 0.5rem 0.75rem;
     }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h2>Cuentas por Cobrar (CxC)</h2>
-        <p class="text-muted mb-0">Gestión de cuotas pendientes, cobros multimoneda y descuentos autorizados</p>
+        <h2 class="mb-0">Cuentas por Cobrar</h2>
+        <p class="text-muted mb-0">Control de cuotas, cobros multimoneda, descuentos y devoluciones</p>
     </div>
-    <div>
-        <a href="{{ url_for('main.exportar_cxc_excel', q=selected_q, paquete_id=selected_paquete or '', metodo_pago=selected_metodo or '', cuenta_id=selected_cuenta or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success fw-bold">
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('main.exportar_cxc_excel', q=selected_q, paquete_id=selected_paquete or '', metodo_pago=selected_metodo or '', cuenta_id=selected_cuenta or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success btn-sm fw-bold">
             <i class="fa-solid fa-file-excel me-1"></i> Exportar Excel
         </a>
+    </div>
+</div>
+
+<!-- 3 Cards Resumen en Cuentas por Cobrar -->
+<div class="row g-3 mb-3" id="cxcSummaryCards">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Saldo en Abierto</div>
+                <div class="fs-5 fw-bold text-danger" id="cardCxcAbierto">₲ 0</div>
+                <div class="small text-muted" id="cardCxcAbiertoCount">0 cuota(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Total Vencido</div>
+                <div class="fs-5 fw-bold text-warning" id="cardCxcVencido">₲ 0</div>
+                <div class="small text-muted" id="cardCxcVencidoCount">0 cuota(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Total Cobrado</div>
+                <div class="fs-5 fw-bold text-success" id="cardCxcCobrado">₲ 0</div>
+                <div class="small text-muted" id="cardCxcCobradoCount">0 cuota(s)</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -27,659 +62,460 @@
         <div class="col-md-3">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
-                <input type="text" class="form-control" name="q" value="{{ selected_q }}" placeholder="Buscar paciente...">
+                <input type="text" class="form-control" name="q" id="filtroCxcTexto" value="{{ selected_q }}" placeholder="Buscar cliente o concepto..." oninput="filtrarTablaCxcVivo()">
             </div>
         </div>
         <div class="col-md-3">
-            <select class="form-select form-select-sm" name="paquete_id">
+            <select class="form-select form-select-sm" id="filtroCxcPeriodo" onchange="aplicarPeriodoRapidoCxc()">
+                <option value="mes_actual" selected>Mes actual</option>
+                <option value="hoy">Hoy</option>
+                <option value="manana">Mañana</option>
+                <option value="prox_7">Próximos 7 días</option>
+                <option value="prox_28">Próximos 28 días</option>
+                <option value="prox_90">Próximos 90 días</option>
+                <option value="diciembre">Diciembre</option>
+                <option value="enero_sig">Enero</option>
+                <option value="febrero_sig">Febrero</option>
+                <option value="todos">Todo el período</option>
+                <option value="digitar_periodo">Digitar período...</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <div class="dropdown w-100">
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start d-flex justify-content-between align-items-center bg-white" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside">
+                    <span id="lblFiltroEstadosCxc">Status (0 seleccionados)</span>
+                    <i class="fa-solid fa-chevron-down small"></i>
+                </button>
+                <div class="dropdown-menu estado-check-menu shadow">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxc" type="checkbox" value="Pendiente" id="stCxcPendiente" onchange="filtrarTablaCxcVivo()">
+                        <label class="form-check-label small" for="stCxcPendiente">En abierto</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxc" type="checkbox" value="Vencido" id="stCxcVencido" onchange="filtrarTablaCxcVivo()">
+                        <label class="form-check-label small" for="stCxcVencido">Vencido</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxc" type="checkbox" value="Pagado" id="stCxcPagado" onchange="filtrarTablaCxcVivo()">
+                        <label class="form-check-label small" for="stCxcPagado">Pago</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input chk-estado-cxc" type="checkbox" value="Cancelado" id="stCxcCancelado" onchange="filtrarTablaCxcVivo()">
+                        <label class="form-check-label small" for="stCxcCancelado">Cancelado</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select form-select-sm" name="paquete_id" id="filtroCxcPaquete" onchange="filtrarTablaCxcVivo()">
                 <option value="">Todos los planes</option>
-                {% for p in paquetes %}
-                <option value="{{ p.id }}" {% if selected_paquete == p.id %}selected{% endif %}>{{ p.nombre }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <select class="form-select form-select-sm" name="metodo_pago">
-                <option value="">Todas las formas de pago</option>
-                <option value="Efectivo" {% if selected_metodo == 'Efectivo' %}selected{% endif %}>Efectivo</option>
-                <option value="Transferencia" {% if selected_metodo == 'Transferencia' %}selected{% endif %}>Transferencia</option>
-                <option value="Tarjeta" {% if selected_metodo == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
-                <option value="POS" {% if selected_metodo == 'POS' %}selected{% endif %}>POS</option>
-            </select>
-        </div>
-        <div class="col-md-3">
-            <select class="form-select form-select-sm" name="cuenta_id">
-                <option value="">Todas las cuentas</option>
-                {% for c in cuentas %}
-                <option value="{{ c.id }}" {% if selected_cuenta == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
+                {% for paq in paquetes %}
+                <option value="{{ paq.id }}" data-nombre="{{ paq.nombre|lower }}" {% if selected_paquete == paq.id %}selected{% endif %}>{{ paq.nombre }}</option>
                 {% endfor %}
             </select>
         </div>
     </div>
     <div class="row g-2 align-items-center mt-1">
         <div class="col-md-3">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text">Desde</span>
-                <input type="date" class="form-control" name="fecha_desde" value="{{ selected_desde }}">
-            </div>
+            <select class="form-select form-select-sm" name="metodo_pago" id="filtroCxcMetodo" onchange="filtrarTablaCxcVivo()">
+                <option value="">Todas las formas de cobro</option>
+                <option value="Efectivo" {% if selected_metodo == 'Efectivo' %}selected{% endif %}>Efectivo</option>
+                <option value="Transferencia" {% if selected_metodo == 'Transferencia' %}selected{% endif %}>Transferencia</option>
+                <option value="Tarjeta" {% if selected_metodo == 'Tarjeta' %}selected{% endif %}>Tarjeta</option>
+                <option value="POS" {% if selected_metodo == 'POS' %}selected{% endif %}>POS</option>
+                <option value="PIX" {% if selected_metodo == 'PIX' %}selected{% endif %}>PIX</option>
+            </select>
         </div>
         <div class="col-md-3">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text">Hasta</span>
-                <input type="date" class="form-control" name="fecha_hasta" value="{{ selected_hasta }}">
-            </div>
+            <select class="form-select form-select-sm" name="cuenta_id" id="filtroCxcCuenta" onchange="filtrarTablaCxcVivo()">
+                <option value="">Todas las cuentas</option>
+                {% for c in cuentas %}
+                <option value="{{ c.id }}" data-nombre="{{ c.nombre|lower }}" {% if selected_cuenta == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
+                {% endfor %}
+            </select>
         </div>
-        <div class="col-md-6 text-end">
-            <a href="{{ url_for('main.cxc_vista') }}" class="btn btn-outline-dark btn-sm">
+        <div class="col-md-4">
+            <div class="d-flex align-items-center justify-content-between bg-white border rounded px-2 py-1 small text-muted" id="badgeRangoCxc">
+                <span id="txtRangoCxc">Período activo: Mes actual</span>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="abrirModalPeriodoCxc()">Cambiar fechas</button>
+            </div>
+            <input type="hidden" name="fecha_desde" id="filtroCxcDesde" value="{{ selected_desde }}">
+            <input type="hidden" name="fecha_hasta" id="filtroCxcHasta" value="{{ selected_hasta }}">
+        </div>
+        <div class="col-md-2 text-end">
+            <button type="button" class="btn btn-outline-dark btn-sm w-100" onclick="limpiarFiltrosCxc()">
                 <i class="fa-solid fa-xmark me-1"></i> Limpiar
-            </a>
+            </button>
         </div>
     </div>
 </form>
 
-<!-- Tabla Agrupada por Paciente con Botón Desplegable de Cuotas -->
+<!-- Modal Digitar Período (De / Até) -->
+<div class="modal fade" id="modalPeriodoCxc" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title fw-bold mb-0">Período personalizado</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-bold mb-1">De</label>
+                    <input type="date" class="form-control form-control-sm" id="modalInputDesdeCxc">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold mb-1">Até</label>
+                    <input type="date" class="form-control form-control-sm" id="modalInputHastaCxc">
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold" onclick="aplicarModalPeriodoCxc()">Aplicar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla Principal de Cuentas por Cobrar -->
 <div class="card shadow-sm">
     <div class="card-body p-0">
-        <table class="table table-hover mb-0 align-middle tabla-cxc-compacta w-100">
-            <thead class="table-light">
-                <tr>
-                    <th>Cliente / Paciente</th>
-                    <th>Resumen de Cuotas</th>
-                    <th class="text-end">Total Acumulado</th>
-                    <th class="text-end">Pagado</th>
-                    <th class="text-end">Saldo Pendiente</th>
-                    <th class="text-center">Cuotas Pendientes</th>
-                    <th class="text-center">Acciones / Desplegar</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% if cxc_list %}
-                    {% for cliente_id, cuotas_grupo in cxc_list | groupby('cliente_id') %}
-                    {% set primer_item = cuotas_grupo[0] %}
-                    {% set cliente_nombre = primer_item.cliente.nombre if primer_item.cliente else 'Particular' %}
-                    {% set activas_grupo = cuotas_grupo | rejectattr('estado', 'equalto', 'Cancelado') | list %}
-                    {% set pendientes_grupo = cuotas_grupo | selectattr('estado', 'in', ['Pendiente', 'Parcial']) | list %}
-                    {% set total_grupo = activas_grupo | sum(attribute='monto') %}
-                    {% set pagado_grupo = cuotas_grupo | sum(attribute='pagado') %}
-                    {% set saldo_grupo = activas_grupo | sum(attribute='saldo') %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle cxc-table-compact">
+                <thead class="table-light">
                     <tr>
-                        <td class="fw-bold text-primary">
-                            <i class="fa-solid fa-user me-1"></i> {{ cliente_nombre }}
-                        </td>
-                        <td>{{ cuotas_grupo | length }} cuota(s) registrada(s)</td>
-                        <td class="text-end fw-bold text-nowrap">₲ {{ "{:,.0f}".format(total_grupo or 0).replace(',', '.') }}</td>
-                        <td class="text-end text-success fw-bold text-nowrap">₲ {{ "{:,.0f}".format(pagado_grupo or 0).replace(',', '.') }}</td>
-                        <td class="text-end {% if saldo_grupo > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold text-nowrap">
-                            ₲ {{ "{:,.0f}".format(saldo_grupo or 0).replace(',', '.') }}
+                        <th>Cliente / Paciente</th>
+                        <th>Concepto</th>
+                        <th>Vencimiento</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Pagado</th>
+                        <th class="text-end">Descuento</th>
+                        <th class="text-end">Saldo</th>
+                        <th class="text-center">Estado</th>
+                        <th>Forma</th>
+                        <th>Cuenta</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="cxcCuerpoTabla">
+                    {% for x in cxc_list %}
+                    {% set saldo_x = x.saldo if (x.saldo is not none and x.estado != 'Cancelado') else ((x.monto or 0) - (x.pagado or 0) - (x.descuento or 0)) %}
+                    {% set f_venc_x = x.fecha_vencimiento.strftime('%Y-%m-%d') if x.fecha_vencimiento else '' %}
+                    {% set esta_vencido_x = (x.estado in ('Pendiente', 'Parcial')) and (saldo_x > 0) and (f_venc_x != '') and (f_venc_x < hoy_str) %}
+                    <tr class="cxc-item-row"
+                        data-texto="{{ ((x.cliente.nombre if x.cliente else 'Particular') ~ ' ' ~ (x.concepto or '') ~ ' ' ~ (x.cuenta_nombre or ''))|lower }}"
+                        data-fecha="{{ f_venc_x }}"
+                        data-estado="{{ x.estado }}"
+                        data-vencido="{{ '1' if esta_vencido_x else '0' }}"
+                        data-metodo="{{ (x.metodo_pago if (x.pagado or 0) > 0 else '')|lower }}"
+                        data-cuenta="{{ (x.cuenta_nombre if (x.pagado or 0) > 0 else '')|lower }}"
+                        data-saldo="{{ saldo_x }}"
+                        data-pagado="{{ x.pagado or 0 }}">
+                        <td class="fw-bold">{{ x.cliente.nombre if x.cliente else 'Particular' }}</td>
+                        <td>{{ x.concepto }}</td>
+                        <td>{{ x.fecha_vencimiento.strftime('%d/%m/%Y') if x.fecha_vencimiento else '-' }}</td>
+                        <td class="text-end fw-bold">₲ {{ "{:,.0f}".format(x.monto or 0).replace(',', '.') }}</td>
+                        <td class="text-end text-success fw-bold">₲ {{ "{:,.0f}".format(x.pagado or 0).replace(',', '.') }}</td>
+                        <td class="text-end text-warning fw-bold">₲ {{ "{:,.0f}".format(x.descuento or 0).replace(',', '.') }}</td>
+                        <td class="text-end {% if saldo_x > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold">
+                            ₲ {{ "{:,.0f}".format(saldo_x).replace(',', '.') }}
                         </td>
                         <td class="text-center">
-                            <span class="badge {% if pendientes_grupo | length > 0 %}bg-warning text-dark{% else %}bg-success{% endif %}">
-                                {{ pendientes_grupo | length }} pendiente(s)
-                            </span>
-                        </td>
-                        <td class="text-center text-nowrap">
-                            <button class="btn btn-sm btn-outline-primary fw-bold px-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseGrupo{{ loop.index }}">
-                                <i class="fa-solid fa-bars-staggered me-1"></i> Ver cuotas ({{ cuotas_grupo | length }}) <i class="fa-solid fa-chevron-down ms-1"></i>
-                            </button>
-                        </td>
-                    </tr>
-
-                    <!-- Fila colapsable con el detalle de las cuotas del paciente -->
-                    <tr class="collapse {% if selected_q or selected_paquete or selected_metodo or selected_cuenta or selected_desde or selected_hasta %}show{% endif %} bg-light" id="collapseGrupo{{ loop.index }}">
-                        <td colspan="7" class="p-2">
-                            <table class="table table-sm table-bordered bg-white mb-0 align-middle shadow-sm tabla-cxc-compacta w-100">
-                                <thead class="table-secondary">
-                                    <tr>
-                                        <th>Emisión</th>
-                                        <th>Concepto</th>
-                                        <th>Venc.</th>
-                                        <th>Moneda</th>
-                                        <th class="text-end">Total</th>
-                                        <th class="text-end">Pagado</th>
-                                        <th class="text-end">Saldo</th>
-                                        <th class="text-center">Estado</th>
-                                        <th>Forma pago</th>
-                                        <th>Cuenta</th>
-                                        <th class="text-center">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for x in cuotas_grupo %}
-                                    {% set saldo_x = x.saldo if (x.saldo is not none and x.estado != 'Cancelado') else ((x.monto or 0) - (x.pagado or 0)) %}
-                                    {% set cobros_tx = x.pagos | selectattr('tipo', 'equalto', 'Ingreso') | rejectattr('es_devolucion') | list %}
-                                    <tr>
-                                        <td class="text-nowrap">{{ x.fecha_emision.strftime('%d/%m/%Y') if x.fecha_emision else '-' }}</td>
-                                        <td class="fw-bold text-dark">{{ x.concepto }}</td>
-                                        <td class="text-nowrap">{{ x.fecha_vencimiento.strftime('%d/%m/%Y') if x.fecha_vencimiento else '-' }}</td>
-                                        <td><span class="badge bg-secondary-subtle text-dark">{{ x.moneda or 'PYG' }}</span></td>
-                                        <td class="text-end fw-bold text-nowrap">₲ {{ "{:,.0f}".format(x.monto or 0).replace(',', '.') }}</td>
-                                        <td class="text-end text-success fw-bold text-nowrap">₲ {{ "{:,.0f}".format(x.pagado or 0).replace(',', '.') }}</td>
-                                        <td class="text-end {% if saldo_x > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold text-nowrap">
-                                            ₲ {{ "{:,.0f}".format(saldo_x).replace(',', '.') }}
-                                        </td>
-                                        <td class="text-center">
-                                            {% if x.estado == 'Pagado' %}
-                                                <span class="badge bg-success">Pagado</span>
-                                            {% elif x.estado == 'Parcial' %}
-                                                <span class="badge bg-info text-dark">Parcial</span>
-                                            {% elif x.estado == 'Cancelado' %}
-                                                <span class="badge bg-secondary" title="{{ x.motivo_cancelacion or '' }}">Cancelado</span>
-                                            {% else %}
-                                                <span class="badge bg-warning text-dark">Pendiente</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ x.metodo_pago if (x.pagado or 0) > 0 else '-' }}</td>
-                                        <td>{{ x.cuenta_nombre if (x.pagado or 0) > 0 else '-' }}</td>
-                                        <td class="text-center text-nowrap">
-                                            <div class="dropdown">
-                                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle py-0 px-2" type="button" data-bs-toggle="dropdown">
-                                                    Acciones
-                                                </button>
-                                                <ul class="dropdown-menu dropdown-menu-end">
-                                                    <li>
-                                                        {% if x.estado in ('Pendiente', 'Parcial') and saldo_x > 0 %}
-                                                        <button class="dropdown-item text-success fw-bold" type="button"
-                                                                data-bs-toggle="modal" data-bs-target="#modalRegistrarCobro"
-                                                                data-id="{{ x.id }}"
-                                                                data-concepto="{{ x.concepto }}"
-                                                                data-vencimiento="{{ x.fecha_vencimiento.strftime('%d/%m/%Y') if x.fecha_vencimiento else '-' }}"
-                                                                data-saldo="{{ saldo_x }}"
-                                                                onclick="llenarModalCobro(this)">
-                                                            <i class="fa-solid fa-hand-holding-dollar me-1"></i> Cobrar
-                                                        </button>
-                                                        {% else %}
-                                                        <span class="dropdown-item text-muted disabled">
-                                                            <i class="fa-solid fa-hand-holding-dollar me-1"></i> Cobrar
-                                                        </span>
-                                                        {% endif %}
-                                                    </li>
-
-                                                    {% if cobros_tx | length == 1 %}
-                                                    <li>
-                                                        <a class="dropdown-item text-primary fw-bold" href="{{ url_for('main.recibo_cobro', transaccion_id=cobros_tx[0].id) }}" target="_blank">
-                                                            <i class="fa-solid fa-print me-1"></i> Imprimir recibo
-                                                        </a>
-                                                    </li>
-                                                    {% elif cobros_tx | length > 1 %}
-                                                        {% for p_rec in cobros_tx %}
-                                                        <li>
-                                                            <a class="dropdown-item text-primary" href="{{ url_for('main.recibo_cobro', transaccion_id=p_rec.id) }}" target="_blank">
-                                                                <i class="fa-solid fa-print me-1"></i> Recibo {{ p_rec.fecha.strftime('%d/%m') }} ({{ p_rec.moneda }} {{ "{:,.2f}".format(p_rec.monto) if p_rec.moneda != 'PYG' else "{:,.0f}".format(p_rec.monto).replace(',', '.') }})
-                                                            </a>
-                                                        </li>
-                                                        {% endfor %}
-                                                    {% else %}
-                                                    <li>
-                                                        <span class="dropdown-item text-muted disabled">
-                                                            <i class="fa-solid fa-print me-1"></i> Imprimir recibo
-                                                        </span>
-                                                    </li>
-                                                    {% endif %}
-
-                                                    <li>
-                                                        {% if x.estado in ('Parcial', 'Pagado') and (x.pagado or 0) > 0 %}
-                                                        <button class="dropdown-item text-warning text-dark" type="button"
-                                                                data-bs-toggle="modal" data-bs-target="#modalDevolverCobro{{ x.id }}">
-                                                            <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
-                                                        </button>
-                                                        {% else %}
-                                                        <span class="dropdown-item text-muted disabled">
-                                                            <i class="fa-solid fa-rotate-left me-1"></i> Devolver pago
-                                                        </span>
-                                                        {% endif %}
-                                                    </li>
-
-                                                    <li>
-                                                        {% if x.estado == 'Pendiente' and (x.pagado or 0) == 0 %}
-                                                        <button class="dropdown-item text-danger" type="button"
-                                                                data-bs-toggle="modal" data-bs-target="#modalCancelarCuota{{ x.id }}">
-                                                            <i class="fa-solid fa-ban me-1"></i> Cancelar
-                                                        </button>
-                                                        {% else %}
-                                                        <span class="dropdown-item text-muted disabled" title="Devuelva los pagos antes de cancelar">
-                                                            <i class="fa-solid fa-ban me-1"></i> Cancelar (devolver antes)
-                                                        </span>
-                                                        {% endif %}
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                {% else %}
-                    <tr><td colspan="7" class="text-center py-4 text-muted">No hay cuentas por cobrar que coincidan con los filtros.</td></tr>
-                {% endif %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- Modales individuales de Devolver Pago y Cancelar Cuota -->
-{% for x in cxc_list %}
-<div class="modal fade modal-devolver-cxc" id="modalDevolverCobro{{ x.id }}" data-cxc-id="{{ x.id }}" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form action="{{ url_for('main.devolver_cobro_cxc', id=x.id) }}" method="POST">
-                <div class="modal-header bg-warning text-dark">
-                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-rotate-left me-1"></i> Devolver pago</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="small text-muted mb-2">Cuota: <strong>{{ x.concepto }}</strong></p>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Pago a devolver</label>
-                        <select class="form-select select-pago-devolver" name="transaccion_id" onchange="filtrarCuentasDevolucionCxC(this)">
-                            {% for p_tx in x.pagos if p_tx.tipo == 'Ingreso' and not p_tx.es_devolucion %}
-                            <option value="{{ p_tx.id }}" data-moneda="{{ p_tx.moneda or 'PYG' }}" data-monto="{{ p_tx.monto }}" data-cuenta="{{ p_tx.cuenta_id or '' }}">
-                                {{ p_tx.fecha.strftime('%d/%m/%Y') }} - {{ p_tx.moneda }} {{ "{:,.2f}".format(p_tx.monto) if p_tx.moneda != 'PYG' else "{:,.0f}".format(p_tx.monto).replace(',', '.') }} ({{ p_tx.cuenta.nombre if p_tx.cuenta else 'Caja' }})
-                            </option>
+                            {% if x.estado == 'Pagado' %}
+                                <span class="badge bg-success">Pago</span>
+                            {% elif x.estado == 'Cancelado' %}
+                                <span class="badge bg-secondary" title="{{ x.motivo_cancelacion or '' }}">Cancelado</span>
+                            {% elif esta_vencido_x %}
+                                <span class="badge bg-warning text-dark">Vencido</span>
                             {% else %}
-                            <option value="" data-moneda="PYG" data-monto="{{ x.pagado or 0 }}" data-cuenta="{{ x.cuenta_id or '' }}">
-                                Pago registrado - ₲ {{ "{:,.0f}".format(x.pagado or 0).replace(',', '.') }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Fecha de la devolución</label>
-                            <input type="date" class="form-control input-fecha-devolucion" name="fecha_devolucion" value="{{ hoy_str }}" required onchange="validarBloqueoModalDevolucion(this)">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold label-monto-devolver">Monto a devolver</label>
-                            <input type="number" step="any" class="form-control input-monto-devolver" name="monto_devolver" value="{{ x.pagado or 0 }}" required>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Cuenta de salida (misma moneda del pago)</label>
-                        <select class="form-select select-cuenta-devolucion" name="cuenta_id" required onchange="validarBloqueoModalDevolucion(this)">
-                            {% for c in cuentas %}
-                            <option value="{{ c.id }}" data-moneda="{{ c.moneda }}" {% if x.cuenta_id == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                        <input type="text" class="form-control" name="motivo" required placeholder="Ej: Cobro duplicado / Devolución al paciente">
-                    </div>
-                    <div class="alert alert-danger py-2 px-3 small fw-bold aviso-bloqueo-devolucion" style="display:none;"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-warning fw-bold btn-confirmar-devolucion">Confirmar devolución</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="modalCancelarCuota{{ x.id }}" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form action="{{ url_for('main.cancelar_cuota_cxc', id=x.id) }}" method="POST">
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-ban me-1"></i> Cancelar cuota</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p>¿Cancelar <strong>{{ x.concepto }}</strong>? La cuota dejará de contar en el saldo pendiente de la venta.</p>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                        <input type="text" class="form-control" name="motivo" required placeholder="Ej: Plan renegociado">
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Volver</button>
-                    <button type="submit" class="btn btn-danger fw-bold">Cancelar cuota</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-{% endfor %}
-
-<!-- Modal Registrar Cobro de Cuota -->
-<div class="modal fade" id="modalRegistrarCobro" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <form action="{{ url_for('main.registrar_cobro_avanzado') }}" method="POST" onsubmit="return validarAntesDeConfirmarCobro()">
-                <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title fw-bold"><i class="fas fa-hand-holding-usd me-2"></i> Registrar Cobro de Cuota</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="cxc_id" id="cobroCxcId">
-                    <input type="hidden" id="cobroSaldoBaseGs" value="0">
-                    
-                    <div class="alert alert-light border p-3 mb-3">
-                        <div class="row">
-                            <div class="col-md-5"><strong>Concepto:</strong> <span id="lblCobroConcepto">-</span></div>
-                            <div class="col-md-3"><strong>Vencimiento:</strong> <span id="lblCobroVencimiento">-</span></div>
-                            <div class="col-md-4"><strong>Saldo Cuota:</strong> <span id="lblCobroSaldo" class="text-danger fw-bold">-</span></div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label fw-bold">Fecha del cobro</label>
-                            <input type="date" class="form-control" name="fecha_cobro" id="inputFechaCobro" value="{{ hoy_str }}" required onchange="verificarBloqueoModalCobro()">
-                        </div>
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label fw-bold">Moneda del Cobro</label>
-                            <select class="form-select" name="moneda_cobro" id="monedaCobro" onchange="cambiarMonedaCobro()">
-                                <option value="PYG">PYG (₲)</option>
-                                <option value="USD">USD (US$)</option>
-                                <option value="BRL">BRL (R$)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label fw-bold">Cotización del Día</label>
-                            <input type="number" step="any" class="form-control" name="cotizacion" id="inputCotizacionCobro" value="1" readOnly oninput="recalcularMontoSugeridoCobro()">
-                        </div>
-                        <div class="col-md-3 mb-3">
-                            <label class="form-label fw-bold" id="lblMontoRecibido">Monto Recibido (₲)</label>
-                            <input type="number" step="any" class="form-control" name="monto_recibido" id="inputMontoCobro" required oninput="actualizarEquivalenteCobroManual()">
-                            <small class="text-primary fw-bold d-block mt-1" id="ayudaSaldoMoneda"></small>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Descuento Concedido (₲ - Opcional)</label>
-                            <input type="number" step="any" class="form-control" name="descuento" id="inputDescuentoCobro" value="0" min="0" oninput="recalcularMontoSugeridoCobro()">
-                            <small class="text-muted">Reduce el saldo sin generar dinero recibido.</small>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Motivo del Descuento</label>
-                            <input type="text" class="form-control" name="motivo_descuento" placeholder="Ej: Cortesía institucional">
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Forma de Cobro</label>
-                            <select class="form-select" name="forma_cobro" required>
-                                <option value="Efectivo">Efectivo</option>
-                                <option value="Transferencia">Transferencia</option>
-                                <option value="Tarjeta">Tarjeta</option>
-                                <option value="POS">POS</option>
-                                <option value="PIX">PIX</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Cuenta de Baja (Ingreso): solo esta moneda</label>
-                            <select class="form-select" name="cuenta_id" id="selectCuentaCobro" required onchange="verificarBloqueoModalCobro()">
-                                {% for c in cuentas %}
-                                <option value="{{ c.id }}" data-moneda="{{ c.moneda }}">{{ c.nombre }} ({{ c.moneda }})</option>
-                                {% endfor %}
-                            </select>
-                            <div id="avisoSinCuentaCobro" class="small text-danger mt-1" style="display:none;">
-                                No hay cuentas en esta moneda. <a href="{{ url_for('main.cadastros') }}" class="fw-bold">Ir a Cadastros &gt; Cuentas</a>
+                                <span class="badge bg-info text-dark">En abierto</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ x.metodo_pago if (x.pagado or 0) > 0 else '-' }}</td>
+                        <td>{{ x.cuenta_nombre if (x.pagado or 0) > 0 else '-' }}</td>
+                        <td class="text-center">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    Acciones
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    {% if x.estado in ('Pendiente', 'Parcial') and saldo_x > 0 %}
+                                    <li>
+                                        <form action="{{ url_for('main.registrar_cobro_avanzado') }}" method="POST" class="p-2" style="min-width: 240px;">
+                                            <input type="hidden" name="cxc_id" value="{{ x.id }}">
+                                            <input type="hidden" name="moneda_cobro" value="PYG">
+                                            <input type="hidden" name="cotizacion" value="1">
+                                            <div class="mb-1">
+                                                <label class="form-label small fw-bold mb-0">Monto (₲)</label>
+                                                <input type="number" step="any" class="form-control form-control-sm" name="monto_recibido" value="{{ saldo_x|round(0)|int }}" required>
+                                            </div>
+                                            <div class="mb-1">
+                                                <label class="form-label small fw-bold mb-0">Descuento (₲)</label>
+                                                <input type="number" step="any" class="form-control form-control-sm" name="descuento" value="0" min="0">
+                                            </div>
+                                            <div class="mb-1">
+                                                <label class="form-label small fw-bold mb-0">Forma</label>
+                                                <select class="form-select form-select-sm" name="forma_cobro">
+                                                    <option value="Efectivo">Efectivo</option>
+                                                    <option value="Transferencia">Transferencia</option>
+                                                    <option value="Tarjeta">Tarjeta</option>
+                                                    <option value="POS">POS</option>
+                                                    <option value="PIX">PIX</option>
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label small fw-bold mb-0">Cuenta</label>
+                                                <select class="form-select form-select-sm" name="cuenta_id" required>
+                                                    {% for c in cuentas %}
+                                                    <option value="{{ c.id }}">{{ c.nombre }} ({{ c.moneda }})</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">Cobrar</button>
+                                        </form>
+                                    </li>
+                                    {% endif %}
+                                    {% if (x.pagado or 0) > 0 %}
+                                    <li>
+                                        <form action="{{ url_for('main.devolver_cobro_cxc', id=x.id) }}" method="POST" class="p-2" style="min-width: 230px;">
+                                            <div class="mb-1">
+                                                <label class="form-label small fw-bold mb-0">Devolver (₲)</label>
+                                                <input type="number" step="any" class="form-control form-control-sm" name="monto_devolver" value="{{ x.pagado|round(0)|int }}" required>
+                                            </div>
+                                            <div class="mb-1">
+                                                <label class="form-label small fw-bold mb-0">Cuenta reingreso</label>
+                                                <select class="form-select form-select-sm" name="cuenta_id">
+                                                    {% for c in cuentas %}
+                                                    <option value="{{ c.id }}" {% if x.cuenta_id == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <div class="mb-2">
+                                                <input type="text" class="form-control form-control-sm" name="motivo" placeholder="Motivo devolución" required>
+                                            </div>
+                                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">Devolver pago</button>
+                                        </form>
+                                    </li>
+                                    {% endif %}
+                                    {% if x.estado == 'Pendiente' and (x.pagado or 0) == 0 %}
+                                    <li>
+                                        <form action="{{ url_for('main.cancelar_cuota_cxc', id=x.id) }}" method="POST" class="p-2" style="min-width: 220px;">
+                                            <input type="text" class="form-control form-control-sm mb-2" name="motivo" placeholder="Motivo cancelación" required>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">Cancelar cuota</button>
+                                        </form>
+                                    </li>
+                                    {% endif %}
+                                </ul>
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="alert alert-info py-2 px-3 mt-2 mb-0 d-flex justify-content-between align-items-center">
-                        <small><strong>Equivalente calculado en Gs.:</strong> <span id="lblEquivalenteGs">0</span> Gs.</small>
-                        <small id="alertaExcesoSaldo" class="text-danger fw-bold" style="display:none;">¡El monto supera el saldo de la cuota!</small>
-                    </div>
-                    <div id="avisoBloqueoEnVivoCobro" class="alert alert-danger py-2 px-3 mt-2 mb-0 small fw-bold" style="display:none;"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-success fw-bold px-4" id="btnConfirmarCobro">Confirmar Cobro</button>
-                </div>
-            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="11" class="text-center py-4 text-muted">No hay cuentas por cobrar registradas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
 
 <script>
-const BLOQUEOS_ACTIVOS_CXC = [
-    {% for b in bloqueos_activos %}
-    {
-        desde: "{{ b.fecha_desde.strftime('%Y-%m-%d') if b.fecha_desde else '' }}",
-        hasta: "{{ b.fecha_hasta.strftime('%Y-%m-%d') if b.fecha_hasta else '' }}",
-        desde_fmt: "{{ b.fecha_desde.strftime('%d/%m/%Y') if b.fecha_desde else b.periodo }}",
-        hasta_fmt: "{{ b.fecha_hasta.strftime('%d/%m/%Y') if b.fecha_hasta else '' }}",
-        cuenta_id: {{ b.cuenta_id if b.cuenta_id else 'null' }},
-        cuenta_nombre: "{{ b.cuenta.nombre if b.cuenta else 'Todas las cuentas' }}"
-    }{% if not loop.last %},{% endif %}
-    {% endfor %}
-];
+function fmtIsoDateCxc(dObj) {
+    const y = dObj.getFullYear();
+    const m = String(dObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 
-function evaluarBloqueoEnFechaCuenta(fechaStr, cuentaId) {
-    if (!fechaStr) return null;
-    for (const b of BLOQUEOS_ACTIVOS_CXC) {
-        if (b.desde && b.hasta && fechaStr >= b.desde && fechaStr <= b.hasta) {
-            if (b.cuenta_id === null || String(b.cuenta_id) === String(cuentaId)) {
-                return `Período bloqueado (${b.desde_fmt} - ${b.hasta_fmt}, ${b.cuenta_nombre}). No se puede registrar con esta fecha. Elija otra fecha o pida a un administrador que desbloquee el período.`;
-            }
+function fmtBrDateCxc(isoStr) {
+    if (!isoStr || !isoStr.includes('-')) return isoStr;
+    const [y, m, d] = isoStr.split('-');
+    return `${d}/${m}/${y}`;
+}
+
+function abrirModalPeriodoCxc() {
+    const dEl = document.getElementById('filtroCxcDesde');
+    const hEl = document.getElementById('filtroCxcHasta');
+    const mD = document.getElementById('modalInputDesdeCxc');
+    const mH = document.getElementById('modalInputHastaCxc');
+    if (mD) mD.value = dEl?.value || '';
+    if (mH) mH.value = hEl?.value || '';
+    const modal = new bootstrap.Modal(document.getElementById('modalPeriodoCxc'));
+    modal.show();
+}
+
+function aplicarModalPeriodoCxc() {
+    const mD = document.getElementById('modalInputDesdeCxc')?.value || '';
+    const mH = document.getElementById('modalInputHastaCxc')?.value || '';
+    const dEl = document.getElementById('filtroCxcDesde');
+    const hEl = document.getElementById('filtroCxcHasta');
+    const perEl = document.getElementById('filtroCxcPeriodo');
+    if (dEl) dEl.value = mD;
+    if (hEl) hEl.value = mH;
+    if (perEl) perEl.value = 'digitar_periodo';
+    actualizarEtiquetaRangoCxc('Período: ' + (mD ? fmtBrDateCxc(mD) : '...') + ' a ' + (mH ? fmtBrDateCxc(mH) : '...'));
+    const modalEl = document.getElementById('modalPeriodoCxc');
+    bootstrap.Modal.getInstance(modalEl)?.hide();
+    filtrarTablaCxcVivo();
+}
+
+function actualizarEtiquetaRangoCxc(texto) {
+    const el = document.getElementById('txtRangoCxc');
+    if (el) el.textContent = texto;
+}
+
+function aplicarPeriodoRapidoCxc() {
+    const sel = document.getElementById('filtroCxcPeriodo')?.value || 'mes_actual';
+    const desdeEl = document.getElementById('filtroCxcDesde');
+    const hastaEl = document.getElementById('filtroCxcHasta');
+    const ahora = new Date();
+    const anio = ahora.getFullYear();
+
+    if (sel === 'digitar_periodo') {
+        abrirModalPeriodoCxc();
+        return;
+    }
+
+    if (sel === 'todos') {
+        if (desdeEl) desdeEl.value = '';
+        if (hastaEl) hastaEl.value = '';
+        actualizarEtiquetaRangoCxc('Período activo: Todo el período');
+    } else if (sel === 'hoy') {
+        const hoy = fmtIsoDateCxc(ahora);
+        if (desdeEl) desdeEl.value = hoy;
+        if (hastaEl) hastaEl.value = hoy;
+        actualizarEtiquetaRangoCxc(`Período activo: Hoy (${fmtBrDateCxc(hoy)})`);
+    } else if (sel === 'manana') {
+        const man = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1);
+        const f = fmtIsoDateCxc(man);
+        if (desdeEl) desdeEl.value = f;
+        if (hastaEl) hastaEl.value = f;
+        actualizarEtiquetaRangoCxc(`Período activo: Mañana (${fmtBrDateCxc(f)})`);
+    } else if (sel === 'prox_7' || sel === 'prox_28' || sel === 'prox_90') {
+        const dias = sel === 'prox_7' ? 7 : (sel === 'prox_28' ? 28 : 90);
+        const fin = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + dias);
+        if (desdeEl) desdeEl.value = fmtIsoDateCxc(ahora);
+        if (hastaEl) hastaEl.value = fmtIsoDateCxc(fin);
+        actualizarEtiquetaRangoCxc(`Período activo: Próximos ${dias} días`);
+    } else if (sel === 'mes_actual') {
+        const m = ahora.getMonth();
+        const f1 = fmtIsoDateCxc(new Date(anio, m, 1));
+        const f2 = fmtIsoDateCxc(new Date(anio, m + 1, 0));
+        if (desdeEl) desdeEl.value = f1;
+        if (hastaEl) hastaEl.value = f2;
+        actualizarEtiquetaRangoCxc(`Período activo: Mes actual (${fmtBrDateCxc(f1)} - ${fmtBrDateCxc(f2)})`);
+    } else if (sel === 'diciembre') {
+        if (desdeEl) desdeEl.value = `${anio}-12-01`;
+        if (hastaEl) hastaEl.value = `${anio}-12-31`;
+        actualizarEtiquetaRangoCxc(`Período activo: Diciembre/${anio}`);
+    } else if (sel === 'enero_sig') {
+        const yEne = ahora.getMonth() === 11 ? anio + 1 : anio;
+        if (desdeEl) desdeEl.value = `${yEne}-01-01`;
+        if (hastaEl) hastaEl.value = `${yEne}-01-31`;
+        actualizarEtiquetaRangoCxc(`Período activo: Enero/${yEne}`);
+    } else if (sel === 'febrero_sig') {
+        const yFeb = ahora.getMonth() === 11 ? anio + 1 : anio;
+        const finFeb = fmtIsoDateCxc(new Date(yFeb, 2, 0));
+        if (desdeEl) desdeEl.value = `${yFeb}-02-01`;
+        if (hastaEl) hastaEl.value = finFeb;
+        actualizarEtiquetaRangoCxc(`Período activo: Febrero/${yFeb}`);
+    }
+    filtrarTablaCxcVivo();
+}
+
+function limpiarFiltrosCxc() {
+    ['filtroCxcTexto', 'filtroCxcPaquete', 'filtroCxcMetodo', 'filtroCxcCuenta'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    document.querySelectorAll('.chk-estado-cxc').forEach(ch => {
+        ch.checked = false;
+    });
+    const perEl = document.getElementById('filtroCxcPeriodo');
+    if (perEl) perEl.value = 'mes_actual';
+    aplicarPeriodoRapidoCxc();
+}
+
+function filtrarTablaCxcVivo() {
+    const q = (document.getElementById('filtroCxcTexto')?.value || '').trim().toLowerCase();
+    const paqSel = document.getElementById('filtroCxcPaquete');
+    const paqNombre = (paqSel?.options[paqSel.selectedIndex]?.getAttribute('data-nombre') || '').toLowerCase();
+    const met = (document.getElementById('filtroCxcMetodo')?.value || '').toLowerCase();
+    const ctaSel = document.getElementById('filtroCxcCuenta');
+    const ctaNombre = (ctaSel?.options[ctaSel.selectedIndex]?.getAttribute('data-nombre') || '').toLowerCase();
+    const desde = document.getElementById('filtroCxcDesde')?.value || '';
+    const hasta = document.getElementById('filtroCxcHasta')?.value || '';
+
+    const estadosActivos = Array.from(document.querySelectorAll('.chk-estado-cxc:checked')).map(c => c.value);
+    const lblEstados = document.getElementById('lblFiltroEstadosCxc');
+    if (lblEstados) {
+        lblEstados.textContent = `Status (${estadosActivos.length} seleccionados)`;
+    }
+
+    let sumAbierto = 0, cntAbierto = 0;
+    let sumVencido = 0, cntVencido = 0;
+    let sumCobrado = 0, cntCobrado = 0;
+
+    document.querySelectorAll('#cxcCuerpoTabla tr.cxc-item-row').forEach(tr => {
+        const texto = tr.getAttribute('data-texto') || '';
+        const fecha = tr.getAttribute('data-fecha') || '';
+        const estado = tr.getAttribute('data-estado') || '';
+        const esVencido = tr.getAttribute('data-vencido') === '1';
+        const rowMet = tr.getAttribute('data-metodo') || '';
+        const rowCta = tr.getAttribute('data-cuenta') || '';
+        const saldo = parseFloat(tr.getAttribute('data-saldo')) || 0;
+        const pagado = parseFloat(tr.getAttribute('data-pagado')) || 0;
+
+        let visible = true;
+        if (q && !texto.includes(q)) visible = false;
+        if (paqNombre && !texto.includes(paqNombre)) visible = false;
+        if (met && rowMet !== met) visible = false;
+        if (ctaNombre && rowCta !== ctaNombre) visible = false;
+        if (desde && (!fecha || fecha < desde)) visible = false;
+        if (hasta && (!fecha || fecha > hasta)) visible = false;
+
+        if (visible && estadosActivos.length > 0) {
+            const matchAbierto = estadosActivos.includes('Pendiente') && (estado === 'Pendiente' || estado === 'Parcial') && !esVencido;
+            const matchVencido = estadosActivos.includes('Vencido') && esVencido;
+            const matchPagado = estadosActivos.includes('Pagado') && estado === 'Pagado';
+            const matchCancelado = estadosActivos.includes('Cancelado') && estado === 'Cancelado';
+            if (!(matchAbierto || matchVencido || matchPagado || matchCancelado)) visible = false;
         }
-    }
-    return null;
-}
 
-function verificarBloqueoModalCobro() {
-    const fInput = document.getElementById('inputFechaCobro');
-    const cSelect = document.getElementById('selectCuentaCobro');
-    const avisoBloq = document.getElementById('avisoBloqueoEnVivoCobro');
-    const btnConf = document.getElementById('btnConfirmarCobro');
+        tr.style.display = visible ? '' : 'none';
 
-    const msg = evaluarBloqueoEnFechaCuenta(fInput ? fInput.value : '', cSelect ? cSelect.value : '');
-    if (msg) {
-        avisoBloq.style.display = 'block';
-        avisoBloq.textContent = msg;
-        btnConf.disabled = true;
-        return true;
-    } else {
-        avisoBloq.style.display = 'none';
-        return false;
-    }
-}
-
-function filtrarCuentasDevolucionCxC(selectPago) {
-    const modal = selectPago.closest('.modal');
-    if (!modal) return;
-    const opt = selectPago.options[selectPago.selectedIndex];
-    const monedaPago = opt ? (opt.getAttribute('data-moneda') || 'PYG') : 'PYG';
-    const montoOrig = opt ? (parseFloat(opt.getAttribute('data-monto')) || 0) : 0;
-    const cuentaOrig = opt ? opt.getAttribute('data-cuenta') : '';
-
-    const montoInput = modal.querySelector('.input-monto-devolver');
-    const labelMonto = modal.querySelector('.label-monto-devolver');
-    const selectCuenta = modal.querySelector('.select-cuenta-devolucion');
-
-    const simbolos = {'PYG': '₲', 'USD': 'US$', 'BRL': 'R$'};
-    if (labelMonto) labelMonto.textContent = `Monto a devolver (${simbolos[monedaPago] || monedaPago})`;
-    if (montoInput) montoInput.value = monedaPago === 'PYG' ? Math.round(montoOrig) : montoOrig.toFixed(2);
-
-    if (selectCuenta) {
-        let primera = null;
-        Array.from(selectCuenta.options).forEach(o => {
-            if (o.getAttribute('data-moneda') === monedaPago) {
-                o.hidden = false;
-                o.disabled = false;
-                if (!primera) primera = o.value;
-            } else {
-                o.hidden = true;
-                o.disabled = true;
+        if (visible) {
+            if (estado !== 'Cancelado' && saldo > 0) {
+                sumAbierto += saldo;
+                cntAbierto++;
+                if (esVencido) {
+                    sumVencido += saldo;
+                    cntVencido++;
+                }
             }
-        });
-        selectCuenta.value = (cuentaOrig && !selectCuenta.querySelector(`option[value="${cuentaOrig}"]`)?.disabled) ? cuentaOrig : (primera || '');
-    }
-    validarBloqueoModalDevolucion(selectPago);
-}
-
-function validarBloqueoModalDevolucion(el) {
-    const modal = el.closest('.modal');
-    if (!modal) return;
-    const fInput = modal.querySelector('.input-fecha-devolucion');
-    const cSelect = modal.querySelector('.select-cuenta-devolucion');
-    const aviso = modal.querySelector('.aviso-bloqueo-devolucion');
-    const btn = modal.querySelector('.btn-confirmar-devolucion');
-
-    const msg = evaluarBloqueoEnFechaCuenta(fInput ? fInput.value : '', cSelect ? cSelect.value : '');
-    if (msg) {
-        aviso.style.display = 'block';
-        aviso.textContent = msg;
-        if (btn) btn.disabled = true;
-    } else {
-        aviso.style.display = 'none';
-        if (btn) btn.disabled = false;
-    }
-}
-
-function llenarModalCobro(button) {
-    document.getElementById('cobroCxcId').value = button.getAttribute('data-id');
-    document.getElementById('lblCobroConcepto').innerText = button.getAttribute('data-concepto');
-    document.getElementById('lblCobroVencimiento').innerText = button.getAttribute('data-vencimiento');
-    let saldo = parseFloat(button.getAttribute('data-saldo')) || 0;
-    document.getElementById('cobroSaldoBaseGs').value = saldo;
-    document.getElementById('lblCobroSaldo').innerText = '₲ ' + Math.round(saldo).toLocaleString('es-PY');
-    document.getElementById('inputDescuentoCobro').value = 0;
-    document.getElementById('monedaCobro').value = 'PYG';
-    cambiarMonedaCobro();
-}
-
-function cambiarMonedaCobro() {
-    const moneda = document.getElementById('monedaCobro').value;
-    const cotInput = document.getElementById('inputCotizacionCobro');
-    const selectCuenta = document.getElementById('selectCuentaCobro');
-    const aviso = document.getElementById('avisoSinCuentaCobro');
-    const lblMonto = document.getElementById('lblMontoRecibido');
-
-    const simbolos = {'PYG': '₲', 'USD': 'US$', 'BRL': 'R$'};
-    lblMonto.textContent = `Monto Recibido (${simbolos[moneda] || moneda})`;
-
-    if (moneda === 'PYG') {
-        cotInput.value = 1;
-        cotInput.readOnly = true;
-    } else {
-        cotInput.readOnly = false;
-        cotInput.value = moneda === 'USD' ? 7500 : 1400;
-    }
-
-    let primera = null;
-    let visibles = 0;
-    Array.from(selectCuenta.options).forEach(opt => {
-        if (opt.getAttribute('data-moneda') === moneda) {
-            opt.hidden = false;
-            opt.disabled = false;
-            visibles++;
-            if (!primera) primera = opt.value;
-        } else {
-            opt.hidden = true;
-            opt.disabled = true;
+            if (pagado > 0) {
+                sumCobrado += pagado;
+                cntCobrado++;
+            }
         }
     });
 
-    if (visibles > 0) {
-        selectCuenta.value = primera;
-        aviso.style.display = 'none';
-    } else {
-        selectCuenta.value = '';
-        aviso.style.display = 'block';
-    }
+    const fmtGs = v => '₲ ' + Math.round(v).toLocaleString('es-PY');
+    const elAb = document.getElementById('cardCxcAbierto');
+    const elAbC = document.getElementById('cardCxcAbiertoCount');
+    const elVe = document.getElementById('cardCxcVencido');
+    const elVeC = document.getElementById('cardCxcVencidoCount');
+    const elCo = document.getElementById('cardCxcCobrado');
+    const elCoC = document.getElementById('cardCxcCobradoCount');
 
-    recalcularMontoSugeridoCobro();
-}
-
-function recalcularMontoSugeridoCobro() {
-    const moneda = document.getElementById('monedaCobro').value;
-    const saldoBase = parseFloat(document.getElementById('cobroSaldoBaseGs').value) || 0;
-    const descuento = parseFloat(document.getElementById('inputDescuentoCobro').value) || 0;
-    const cotiz = parseFloat(document.getElementById('inputCotizacionCobro').value) || 1;
-    const montoInput = document.getElementById('inputMontoCobro');
-    const ayuda = document.getElementById('ayudaSaldoMoneda');
-
-    let saldoNetoGs = Math.max(0, saldoBase - descuento);
-
-    if (moneda === 'PYG') {
-        montoInput.value = Math.round(saldoNetoGs);
-        ayuda.textContent = '';
-    } else {
-        let sugerido = cotiz > 0 ? (saldoNetoGs / cotiz) : 0;
-        montoInput.value = sugerido.toFixed(2);
-        const simb = moneda === 'USD' ? 'US$' : 'R$';
-        ayuda.textContent = `Saldo en ${moneda}: ${simb} ${sugerido.toFixed(2)}`;
-    }
-    actualizarEquivalenteCobroManual();
-}
-
-function actualizarEquivalenteCobroManual() {
-    const moneda = document.getElementById('monedaCobro').value;
-    const saldoBase = parseFloat(document.getElementById('cobroSaldoBaseGs').value) || 0;
-    const descuento = parseFloat(document.getElementById('inputDescuentoCobro').value) || 0;
-    const cotiz = parseFloat(document.getElementById('inputCotizacionCobro').value) || 1;
-    const monto = parseFloat(document.getElementById('inputMontoCobro').value) || 0;
-    const selectCuenta = document.getElementById('selectCuentaCobro');
-    const alerta = document.getElementById('alertaExcesoSaldo');
-    const btn = document.getElementById('btnConfirmarCobro');
-
-    let saldoNetoGs = Math.max(0, saldoBase - descuento);
-    let eqGs = moneda === 'PYG' ? monto : Math.round(monto * cotiz);
-    if (moneda !== 'PYG' && cotiz > 0) {
-        let sugerido = parseFloat((saldoNetoGs / cotiz).toFixed(2));
-        if (Math.abs(monto - sugerido) <= 0.02) {
-            eqGs = saldoNetoGs;
-        }
-    }
-
-    document.getElementById('lblEquivalenteGs').innerText = Math.round(eqGs).toLocaleString('es-PY');
-
-    const estaBloqueado = verificarBloqueoModalCobro();
-
-    if (eqGs > (saldoNetoGs + 10)) {
-        alerta.style.display = 'inline';
-        btn.disabled = true;
-    } else {
-        alerta.style.display = 'none';
-        btn.disabled = estaBloqueado || !selectCuenta.value || (moneda !== 'PYG' && cotiz <= 0);
-    }
-}
-
-function validarAntesDeConfirmarCobro() {
-    if (verificarBloqueoModalCobro()) return false;
-    const saldoBase = parseFloat(document.getElementById('cobroSaldoBaseGs').value) || 0;
-    const descuento = parseFloat(document.getElementById('inputDescuentoCobro').value) || 0;
-    const cotiz = parseFloat(document.getElementById('inputCotizacionCobro').value) || 1;
-    const monto = parseFloat(document.getElementById('inputMontoCobro').value) || 0;
-    const moneda = document.getElementById('monedaCobro').value;
-    let saldoNetoGs = Math.max(0, saldoBase - descuento);
-    let eqGs = moneda === 'PYG' ? monto : (monto * cotiz);
-    if (moneda !== 'PYG' && Math.abs(monto - (saldoNetoGs / cotiz)) <= 0.02) {
-        eqGs = saldoNetoGs;
-    }
-    if (eqGs > saldoNetoGs + 10) {
-        alert('El monto supera el saldo de la cuota.');
-        return false;
-    }
-    return true;
+    if (elAb) elAb.textContent = fmtGs(sumAbierto);
+    if (elAbC) elAbC.textContent = `${cntAbierto} cuota(s)`;
+    if (elVe) elVe.textContent = fmtGs(sumVencido);
+    if (elVeC) elVeC.textContent = `${cntVencido} cuota(s)`;
+    if (elCo) elCo.textContent = fmtGs(sumCobrado);
+    if (elCoC) elCoC.textContent = `${cntCobrado} cuota(s)`;
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll('.select-pago-devolver').forEach(sel => filtrarCuentasDevolucionCxC(sel));
-
-    const form = document.getElementById('cxcFilterForm');
-    if (form) {
-        form.querySelectorAll('select, input[type="date"]').forEach(function(el) {
-            el.addEventListener('change', function() { form.submit(); });
-        });
-        let searchInput = form.querySelector('input[name="q"]');
-        if (searchInput) {
-            let timeout = null;
-            searchInput.addEventListener('input', function() {
-                clearTimeout(timeout);
-                timeout = setTimeout(function() { form.submit(); }, 600);
-            });
-        }
-    }
+    aplicarPeriodoRapidoCxc();
 });
 </script>
 {% endblock %}
