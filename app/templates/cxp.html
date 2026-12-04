@@ -7,19 +7,9 @@
         padding-bottom: 0.45rem !important;
         font-size: 0.86rem;
     }
-    .cxp-grupo-row {
-        background-color: #f8f9fa;
-    }
-    .cxp-grupo-row:hover {
-        background-color: #f1f3f5;
-    }
-    .cxp-hijo-row td:first-child {
-        padding-left: 1.6rem !important;
-    }
-    .cxp-btn-toggle-grupo {
-        font-size: 0.75rem;
-        padding: 0.15rem 0.45rem;
-        line-height: 1.2;
+    .estado-check-menu {
+        min-width: 215px;
+        padding: 0.5rem 0.75rem;
     }
 </style>
 
@@ -29,9 +19,6 @@
         <p class="text-muted mb-0">Gestión de compromisos con proveedores y egresos de la clínica</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="btnToggleTodosGrupos" onclick="toggleTodosGruposCxP()">
-            <i class="fa-solid fa-layer-group me-1"></i> Expandir / Agrupar recurrentes
-        </button>
         <a href="{{ url_for('main.exportar_cxp_excel', q=selected_q, categoria_id=selected_categoria or '', metodo_pago=selected_metodo or '', cuenta_id=selected_cuenta or '', fecha_desde=selected_desde, fecha_hasta=selected_hasta) }}" class="btn btn-outline-success btn-sm fw-bold">
             <i class="fa-solid fa-file-excel me-1"></i> Exportar Excel
         </a>
@@ -41,25 +28,99 @@
     </div>
 </div>
 
+<!-- 3 Cards Resumen -->
+<div class="row g-3 mb-3" id="cxpSummaryCards">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Saldo en Abierto</div>
+                <div class="fs-5 fw-bold text-danger" id="cardCxpAbierto">₲ 0</div>
+                <div class="small text-muted" id="cardCxpAbiertoCount">0 título(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Total Vencido</div>
+                <div class="fs-5 fw-bold text-warning" id="cardCxpVencido">₲ 0</div>
+                <div class="small text-muted" id="cardCxpVencidoCount">0 título(s)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
+            <div class="card-body py-2 px-3">
+                <div class="text-muted small fw-bold text-uppercase">Total Pagado</div>
+                <div class="fs-5 fw-bold text-success" id="cardCxpPagado">₲ 0</div>
+                <div class="small text-muted" id="cardCxpPagadoCount">0 título(s)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Barra de Filtros -->
 <form method="GET" action="{{ url_for('main.cxp_vista') }}" class="card shadow-sm mb-3 p-3 bg-light" id="cxpFilterForm">
     <div class="row g-2 align-items-center">
         <div class="col-md-3">
             <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="fa-solid fa-search"></i></span>
-                <input type="text" class="form-control" name="q" value="{{ selected_q }}" placeholder="Buscar proveedor o concepto...">
+                <input type="text" class="form-control" name="q" id="filtroCxpTexto" value="{{ selected_q }}" placeholder="Buscar descripción..." oninput="filtrarTablaCxpVivo()">
             </div>
         </div>
         <div class="col-md-3">
-            <select class="form-select form-select-sm" name="categoria_id">
-                <option value="">Todas las categorías</option>
-                {% for cat in categorias %}
-                <option value="{{ cat.id }}" {% if selected_categoria == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
-                {% endfor %}
+            <select class="form-select form-select-sm" id="filtroCxpPeriodo" onchange="aplicarPeriodoRapidoCxp()">
+                <option value="mes_actual" selected>Mes actual</option>
+                <option value="hoy">Hoy</option>
+                <option value="manana">Mañana</option>
+                <option value="prox_7">Próximos 7 días</option>
+                <option value="prox_28">Próximos 28 días</option>
+                <option value="prox_90">Próximos 90 días</option>
+                <option value="diciembre">Diciembre</option>
+                <option value="enero_sig">Enero</option>
+                <option value="febrero_sig">Febrero</option>
+                <option value="todos">Todo el período</option>
+                <option value="digitar_periodo">Digitar período...</option>
             </select>
         </div>
         <div class="col-md-3">
-            <select class="form-select form-select-sm" name="metodo_pago">
+            <div class="dropdown w-100">
+                <button class="btn btn-outline-secondary btn-sm w-100 text-start d-flex justify-content-between align-items-center bg-white" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" id="btnFiltroEstadosCxp">
+                    <span id="lblFiltroEstadosCxp">Status (0 seleccionados)</span>
+                    <i class="fa-solid fa-chevron-down small"></i>
+                </button>
+                <div class="dropdown-menu estado-check-menu shadow">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxp" type="checkbox" value="Pendiente" id="stCxpPendiente" onchange="filtrarTablaCxpVivo()">
+                        <label class="form-check-label small" for="stCxpPendiente">En abierto</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxp" type="checkbox" value="Vencido" id="stCxpVencido" onchange="filtrarTablaCxpVivo()">
+                        <label class="form-check-label small" for="stCxpVencido">Vencido</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input chk-estado-cxp" type="checkbox" value="Pagado" id="stCxpPagado" onchange="filtrarTablaCxpVivo()">
+                        <label class="form-check-label small" for="stCxpPagado">Pago</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input chk-estado-cxp" type="checkbox" value="Cancelado" id="stCxpCancelado" onchange="filtrarTablaCxpVivo()">
+                        <label class="form-check-label small" for="stCxpCancelado">Cancelado</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select form-select-sm" name="categoria_id" id="filtroCxpCategoria" onchange="filtrarTablaCxpVivo()">
+                <option value="">Todas las categorías</option>
+                {% for cat in categorias %}
+                <option value="{{ cat.id }}" data-nombre="{{ cat.nombre|lower }}" {% if selected_categoria == cat.id %}selected{% endif %}>{{ cat.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="row g-2 align-items-center mt-1">
+        <div class="col-md-3">
+            <select class="form-select form-select-sm" name="metodo_pago" id="filtroCxpMetodo" onchange="filtrarTablaCxpVivo()">
                 <option value="">Todas las formas de pago</option>
                 <option value="Efectivo" {% if selected_metodo == 'Efectivo' %}selected{% endif %}>Efectivo</option>
                 <option value="Transferencia" {% if selected_metodo == 'Transferencia' %}selected{% endif %}>Transferencia</option>
@@ -68,34 +129,54 @@
             </select>
         </div>
         <div class="col-md-3">
-            <select class="form-select form-select-sm" name="cuenta_id">
+            <select class="form-select form-select-sm" name="cuenta_id" id="filtroCxpCuenta" onchange="filtrarTablaCxpVivo()">
                 <option value="">Todas las cuentas</option>
                 {% for c in cuentas %}
-                <option value="{{ c.id }}" {% if selected_cuenta == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
+                <option value="{{ c.id }}" data-nombre="{{ c.nombre|lower }}" {% if selected_cuenta == c.id %}selected{% endif %}>{{ c.nombre }} ({{ c.moneda }})</option>
                 {% endfor %}
             </select>
         </div>
-    </div>
-    <div class="row g-2 align-items-center mt-1">
-        <div class="col-md-3">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text">Desde</span>
-                <input type="date" class="form-control" name="fecha_desde" value="{{ selected_desde }}">
+        <div class="col-md-4">
+            <div class="d-flex align-items-center justify-content-between bg-white border rounded px-2 py-1 small text-muted" id="badgeRangoCxp">
+                <span id="txtRangoCxp">Período activo: Mes actual</span>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="abrirModalPeriodoCxp()">Cambiar fechas</button>
             </div>
+            <input type="hidden" name="fecha_desde" id="filtroCxpDesde" value="{{ selected_desde }}">
+            <input type="hidden" name="fecha_hasta" id="filtroCxpHasta" value="{{ selected_hasta }}">
         </div>
-        <div class="col-md-3">
-            <div class="input-group input-group-sm">
-                <span class="input-group-text">Hasta</span>
-                <input type="date" class="form-control" name="fecha_hasta" value="{{ selected_hasta }}">
-            </div>
-        </div>
-        <div class="col-md-6 text-end">
-            <a href="{{ url_for('main.cxp_vista') }}" class="btn btn-outline-dark btn-sm">
+        <div class="col-md-2 text-end">
+            <button type="button" class="btn btn-outline-dark btn-sm w-100" onclick="limpiarFiltrosCxp()">
                 <i class="fa-solid fa-xmark me-1"></i> Limpiar
-            </a>
+            </button>
         </div>
     </div>
 </form>
+
+<!-- Modal Digitar Período (De / Até) -->
+<div class="modal fade" id="modalPeriodoCxp" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title fw-bold mb-0">Período personalizado</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-bold mb-1">De</label>
+                    <input type="date" class="form-control form-control-sm" id="modalInputDesdeCxp">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold mb-1">Até</label>
+                    <input type="date" class="form-control form-control-sm" id="modalInputHastaCxp">
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold" onclick="aplicarModalPeriodoCxp()">Aplicar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Tabla Principal de Cuentas a Pagar -->
 <div class="card shadow-sm">
@@ -104,8 +185,7 @@
             <table class="table table-hover mb-0 align-middle cxp-table-compact">
                 <thead class="table-light">
                     <tr>
-                        <th>Proveedor</th>
-                        <th>Concepto</th>
+                        <th>Descripción</th>
                         <th>Categoría</th>
                         <th>Vencimiento</th>
                         <th>Moneda</th>
@@ -123,11 +203,22 @@
                     {% set mon_p = p.moneda or 'PYG' %}
                     {% set simb_p = '₲' if mon_p == 'PYG' else ('US$' if mon_p == 'USD' else 'R$') %}
                     {% set saldo_p = p.saldo if (p.saldo is not none and p.estado != 'Cancelado') else ((p.monto or 0) - (p.pagado or 0)) %}
-                    {% set concept_base = (p.concepto or '').split(' (')[0].strip() %}
-                    {% set grupo_clave = (p.proveedor or '') ~ '|' ~ concept_base ~ '|' ~ (p.categoria_id or '') ~ '|' ~ mon_p ~ '|' ~ ('%.2f'|format(p.monto or 0)) %}
-                    <tr class="cxp-item-row" data-grupo="{{ grupo_clave }}" data-monto="{{ p.monto or 0 }}" data-pagado="{{ p.pagado or 0 }}" data-saldo="{{ saldo_p }}" data-moneda="{{ mon_p }}" data-venc="{{ p.fecha_vencimiento.strftime('%d/%m/%Y') if p.fecha_vencimiento else '-' }}" data-estado="{{ p.estado }}">
-                        <td class="fw-bold">{{ p.proveedor }}</td>
-                        <td>{{ p.concepto }}</td>
+                    {% set desc_mostrar = p.concepto or p.proveedor or '-' %}
+                    {% set f_venc_iso = p.fecha_vencimiento.strftime('%Y-%m-%d') if p.fecha_vencimiento else '' %}
+                    {% set esta_vencido = (p.estado in ('Pendiente', 'Parcial')) and (saldo_p > 0) and (f_venc_iso != '') and (f_venc_iso < hoy_str) %}
+                    <tr class="cxp-item-row"
+                        data-texto="{{ (desc_mostrar ~ ' ' ~ (p.categoria.nombre if p.categoria else '') ~ ' ' ~ (p.cuenta_nombre or ''))|lower }}"
+                        data-fecha="{{ f_venc_iso }}"
+                        data-estado="{{ p.estado }}"
+                        data-vencido="{{ '1' if esta_vencido else '0' }}"
+                        data-categoria="{{ (p.categoria.nombre if p.categoria else '')|lower }}"
+                        data-metodo="{{ (p.metodo_pago if (p.pagado or 0) > 0 else '')|lower }}"
+                        data-cuenta="{{ (p.cuenta_nombre if (p.pagado or 0) > 0 else '')|lower }}"
+                        data-monto="{{ p.monto or 0 }}"
+                        data-pagado="{{ p.pagado or 0 }}"
+                        data-saldo="{{ saldo_p }}"
+                        data-moneda="{{ mon_p }}">
+                        <td class="fw-bold">{{ desc_mostrar }}</td>
                         <td><span class="badge bg-secondary">{{ p.categoria.nombre if p.categoria else 'Sin Categoría' }}</span></td>
                         <td>{{ p.fecha_vencimiento.strftime('%d/%m/%Y') if p.fecha_vencimiento else '-' }}</td>
                         <td><span class="badge bg-secondary-subtle text-dark">{{ mon_p }}</span></td>
@@ -142,13 +233,13 @@
                         </td>
                         <td class="text-center">
                             {% if p.estado == 'Pagado' %}
-                                <span class="badge bg-success">Pagado</span>
-                            {% elif p.estado == 'Parcial' %}
-                                <span class="badge bg-info text-dark">Parcial</span>
+                                <span class="badge bg-success">Pago</span>
                             {% elif p.estado == 'Cancelado' %}
                                 <span class="badge bg-secondary" title="{{ p.motivo_cancelacion or '' }}">Cancelado</span>
+                            {% elif esta_vencido %}
+                                <span class="badge bg-warning text-dark">Vencido</span>
                             {% else %}
-                                <span class="badge bg-warning text-dark">Pendiente</span>
+                                <span class="badge bg-info text-dark">En abierto</span>
                             {% endif %}
                         </td>
                         <td>{{ p.metodo_pago if (p.pagado or 0) > 0 else '-' }}</td>
@@ -170,8 +261,8 @@
                                         <button class="dropdown-item text-success fw-bold" type="button"
                                                 data-bs-toggle="modal" data-bs-target="#modalPagarCxP"
                                                 data-id="{{ p.id }}"
-                                                data-proveedor="{{ p.proveedor }}"
-                                                data-concepto="{{ p.concepto }}"
+                                                data-proveedor="{{ desc_mostrar }}"
+                                                data-concepto="{{ desc_mostrar }}"
                                                 data-moneda="{{ mon_p }}"
                                                 data-saldo="{{ saldo_p }}"
                                                 onclick="abrirModalPagoCxP(this)">
@@ -239,13 +330,9 @@
                                     </div>
                                     <div class="modal-body">
                                         <div class="row">
-                                            <div class="col-md-6 mb-3">
-                                                <label class="form-label fw-bold">Proveedor *</label>
-                                                <input type="text" class="form-control" name="proveedor" value="{{ p.proveedor }}" required>
-                                            </div>
-                                            <div class="col-md-6 mb-3">
-                                                <label class="form-label fw-bold">Concepto *</label>
-                                                <input type="text" class="form-control" name="concepto" value="{{ p.concepto }}" required>
+                                            <div class="col-md-12 mb-3">
+                                                <label class="form-label fw-bold">Descripción *</label>
+                                                <input type="text" class="form-control" name="descripcion" value="{{ desc_mostrar }}" required>
                                             </div>
                                         </div>
                                         <div class="row">
@@ -302,11 +389,11 @@
                             <div class="modal-content">
                                 <form action="{{ url_for('main.devolver_pago_cxp', id=p.id) }}" method="POST">
                                     <div class="modal-header bg-warning text-dark">
-                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-rotate-left me-1"></i> Devolver pago de proveedor</h5>
+                                        <h5 class="modal-title fw-bold"><i class="fa-solid fa-rotate-left me-1"></i> Devolver pago</h5>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
                                     <div class="modal-body">
-                                        <p class="small text-muted mb-2">Compromiso: <strong>{{ p.concepto }} ({{ p.proveedor }})</strong></p>
+                                        <p class="small text-muted mb-2">Compromiso: <strong>{{ desc_mostrar }}</strong></p>
                                         <div class="mb-3">
                                             <label class="form-label fw-bold">Pago a devolver</label>
                                             <select class="form-select select-pago-devolver-cxp" name="transaccion_id" onchange="filtrarCuentasDevolucionCxP(this)">
@@ -341,7 +428,7 @@
                                         </div>
                                         <div class="mb-3">
                                             <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Reembolso de proveedor">
+                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Reembolso de pago">
                                         </div>
                                     </div>
                                     <div class="modal-footer">
@@ -363,10 +450,10 @@
                                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                                     </div>
                                     <div class="modal-body">
-                                        <p>¿Cancelar el título <strong>{{ p.concepto }}</strong> de <strong>{{ p.proveedor }}</strong>?</p>
+                                        <p>¿Cancelar el título <strong>{{ desc_mostrar }}</strong>?</p>
                                         <div class="mb-3">
                                             <label class="form-label fw-bold">Motivo (obligatorio)</label>
-                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Factura anulada por proveedor">
+                                            <input type="text" class="form-control" name="motivo" required placeholder="Ej: Factura anulada">
                                         </div>
                                     </div>
                                     <div class="modal-footer">
@@ -378,7 +465,7 @@
                         </div>
                     </div>
                     {% else %}
-                    <tr><td colspan="12" class="text-center py-4 text-muted">No hay cuentas a pagar que coincidan con los filtros.</td></tr>
+                    <tr><td colspan="11" class="text-center py-4 text-muted">No hay cuentas a pagar registradas.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -399,9 +486,8 @@
                     <input type="hidden" id="cxpSaldoBase" value="0">
                     <div class="alert alert-light border p-3 mb-3">
                         <div class="row">
-                            <div class="col-md-4"><strong>Proveedor:</strong> <span id="lblCxPProveedor">-</span></div>
-                            <div class="col-md-4"><strong>Concepto:</strong> <span id="lblCxPConcepto">-</span></div>
-                            <div class="col-md-4"><strong>Saldo Pendiente:</strong> <span id="lblCxPSaldo" class="text-danger fw-bold">-</span></div>
+                            <div class="col-md-6"><strong>Descripción:</strong> <span id="lblCxPConcepto">-</span></div>
+                            <div class="col-md-6"><strong>Saldo Pendiente:</strong> <span id="lblCxPSaldo" class="text-danger fw-bold">-</span></div>
                         </div>
                     </div>
                     <div class="row">
@@ -455,7 +541,7 @@
     </div>
 </div>
 
-<!-- Modal Nueva Cuenta a Pagar (Con recurrencia mes a mes) -->
+<!-- Modal Nueva Cuenta a Pagar -->
 <div class="modal fade" id="modalCxP" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -466,13 +552,9 @@
                 </div>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Proveedor *</label>
-                            <input type="text" class="form-control" name="proveedor" required placeholder="Ej: Laboratorio Central">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Concepto *</label>
-                            <input type="text" class="form-control" name="concepto" required placeholder="Ej: Insumos PRP">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-bold">Descripción *</label>
+                            <input type="text" class="form-control" name="descripcion" required placeholder="Ej: Laboratorio Central / Alquiler / Insumos">
                         </div>
                     </div>
 
@@ -566,119 +648,211 @@ const BLOQUEOS_ACTIVOS_CXP = [
     {% endfor %}
 ];
 
-let gruposExpandidosManual = false;
-
-function formatearMonedaCxP(val, mon) {
-    const n = parseFloat(val) || 0;
-    const simb = mon === 'PYG' ? '₲' : (mon === 'USD' ? 'US$' : 'R$');
-    if (mon === 'PYG') {
-        return `${simb} ${Math.round(n).toLocaleString('es-PY')}`;
-    }
-    return `${simb} ${n.toFixed(2)}`;
+function fmtIsoDate(dObj) {
+    const y = dObj.getFullYear();
+    const m = String(dObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
-function agruparRecurrentesCxP(forzarExpandir = null) {
-    const tbody = document.getElementById('cxpCuerpoTabla');
-    if (!tbody) return;
+function fmtBrDate(isoStr) {
+    if (!isoStr || !isoStr.includes('-')) return isoStr;
+    const [y, m, d] = isoStr.split('-');
+    return `${d}/${m}/${y}`;
+}
 
-    tbody.querySelectorAll('tr.cxp-grupo-row').forEach(r => r.remove());
+function abrirModalPeriodoCxp() {
+    const dEl = document.getElementById('filtroCxpDesde');
+    const hEl = document.getElementById('filtroCxpHasta');
+    const mD = document.getElementById('modalInputDesdeCxp');
+    const mH = document.getElementById('modalInputHastaCxp');
+    if (mD) mD.value = dEl?.value || '';
+    if (mH) mH.value = hEl?.value || '';
+    const modal = new bootstrap.Modal(document.getElementById('modalPeriodoCxp'));
+    modal.show();
+}
 
-    const items = Array.from(tbody.querySelectorAll('tr.cxp-item-row'));
-    const mapas = new Map();
+function aplicarModalPeriodoCxp() {
+    const mD = document.getElementById('modalInputDesdeCxp')?.value || '';
+    const mH = document.getElementById('modalInputHastaCxp')?.value || '';
+    const dEl = document.getElementById('filtroCxpDesde');
+    const hEl = document.getElementById('filtroCxpHasta');
+    const perEl = document.getElementById('filtroCxpPeriodo');
+    if (dEl) dEl.value = mD;
+    if (hEl) hEl.value = mH;
+    if (perEl) perEl.value = 'digitar_periodo';
+    actualizarEtiquetaRangoCxp('Período: ' + (mD ? fmtBrDate(mD) : '...') + ' a ' + (mH ? fmtBrDate(mH) : '...'));
+    const modalEl = document.getElementById('modalPeriodoCxp');
+    bootstrap.Modal.getInstance(modalEl)?.hide();
+    filtrarTablaCxpVivo();
+}
 
-    items.forEach(tr => {
-        const key = tr.getAttribute('data-grupo') || '';
-        if (!mapas.has(key)) mapas.set(key, []);
-        mapas.get(key).push(tr);
+function actualizarEtiquetaRangoCxp(texto) {
+    const el = document.getElementById('txtRangoCxp');
+    if (el) el.textContent = texto;
+}
+
+function aplicarPeriodoRapidoCxp() {
+    const sel = document.getElementById('filtroCxpPeriodo')?.value || 'mes_actual';
+    const desdeEl = document.getElementById('filtroCxpDesde');
+    const hastaEl = document.getElementById('filtroCxpHasta');
+    const ahora = new Date();
+    const anio = ahora.getFullYear();
+
+    if (sel === 'digitar_periodo') {
+        abrirModalPeriodoCxp();
+        return;
+    }
+
+    if (sel === 'todos') {
+        if (desdeEl) desdeEl.value = '';
+        if (hastaEl) hastaEl.value = '';
+        actualizarEtiquetaRangoCxp('Período activo: Todo el período');
+    } else if (sel === 'hoy') {
+        const hoy = fmtIsoDate(ahora);
+        if (desdeEl) desdeEl.value = hoy;
+        if (hastaEl) hastaEl.value = hoy;
+        actualizarEtiquetaRangoCxp(`Período activo: Hoy (${fmtBrDate(hoy)})`);
+    } else if (sel === 'manana') {
+        const man = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1);
+        const f = fmtIsoDate(man);
+        if (desdeEl) desdeEl.value = f;
+        if (hastaEl) hastaEl.value = f;
+        actualizarEtiquetaRangoCxp(`Período activo: Mañana (${fmtBrDate(f)})`);
+    } else if (sel === 'prox_7' || sel === 'prox_28' || sel === 'prox_90') {
+        const dias = sel === 'prox_7' ? 7 : (sel === 'prox_28' ? 28 : 90);
+        const fin = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + dias);
+        if (desdeEl) desdeEl.value = fmtIsoDate(ahora);
+        if (hastaEl) hastaEl.value = fmtIsoDate(fin);
+        actualizarEtiquetaRangoCxp(`Período activo: Próximos ${dias} días`);
+    } else if (sel === 'mes_actual') {
+        const m = ahora.getMonth();
+        const f1 = fmtIsoDate(new Date(anio, m, 1));
+        const f2 = fmtIsoDate(new Date(anio, m + 1, 0));
+        if (desdeEl) desdeEl.value = f1;
+        if (hastaEl) hastaEl.value = f2;
+        actualizarEtiquetaRangoCxp(`Período activo: Mes actual (${fmtBrDate(f1)} - ${fmtBrDate(f2)})`);
+    } else if (sel === 'diciembre') {
+        if (desdeEl) desdeEl.value = `${anio}-12-01`;
+        if (hastaEl) hastaEl.value = `${anio}-12-31`;
+        actualizarEtiquetaRangoCxp(`Período activo: Diciembre/${anio}`);
+    } else if (sel === 'enero_sig') {
+        const yEne = ahora.getMonth() === 11 ? anio + 1 : anio;
+        if (desdeEl) desdeEl.value = `${yEne}-01-01`;
+        if (hastaEl) hastaEl.value = `${yEne}-01-31`;
+        actualizarEtiquetaRangoCxp(`Período activo: Enero/${yEne}`);
+    } else if (sel === 'febrero_sig') {
+        const yFeb = ahora.getMonth() === 11 ? anio + 1 : anio;
+        const finFeb = fmtIsoDate(new Date(yFeb, 2, 0));
+        if (desdeEl) desdeEl.value = `${yFeb}-02-01`;
+        if (hastaEl) hastaEl.value = finFeb;
+        actualizarEtiquetaRangoCxp(`Período activo: Febrero/${yFeb}`);
+    }
+    filtrarTablaCxpVivo();
+}
+
+function limpiarFiltrosCxp() {
+    const qEl = document.getElementById('filtroCxpTexto');
+    const perEl = document.getElementById('filtroCxpPeriodo');
+    const catEl = document.getElementById('filtroCxpCategoria');
+    const metEl = document.getElementById('filtroCxpMetodo');
+    const ctaEl = document.getElementById('filtroCxpCuenta');
+    if (qEl) qEl.value = '';
+    if (catEl) catEl.value = '';
+    if (metEl) metEl.value = '';
+    if (ctaEl) ctaEl.value = '';
+    document.querySelectorAll('.chk-estado-cxp').forEach(ch => {
+        ch.checked = false;
     });
+    if (perEl) perEl.value = 'mes_actual';
+    aplicarPeriodoRapidoCxp();
+}
 
-    let idxGrupo = 0;
-    mapas.forEach((filas, key) => {
-        if (filas.length >= 2) {
-            idxGrupo++;
-            const gid = `grupo-cxp-${idxGrupo}`;
-            const primera = filas[0];
-            const ultima = filas[filas.length - 1];
-            const proveedor = primera.children[0]?.textContent.trim() || '';
-            const conceptoBase = (primera.children[1]?.textContent.trim() || '').replace(/\s*\(\d+\/\d+\)\s*$/, '');
-            const categoriaHtml = primera.children[2]?.innerHTML || '';
-            const mon = primera.getAttribute('data-moneda') || 'PYG';
-            const vencIni = primera.getAttribute('data-venc') || '';
-            const vencFin = ultima.getAttribute('data-venc') || '';
+function filtrarTablaCxpVivo() {
+    const q = (document.getElementById('filtroCxpTexto')?.value || '').trim().toLowerCase();
+    const catSel = document.getElementById('filtroCxpCategoria');
+    const catNombre = (catSel?.options[catSel.selectedIndex]?.getAttribute('data-nombre') || '').toLowerCase();
+    const met = (document.getElementById('filtroCxpMetodo')?.value || '').toLowerCase();
+    const ctaSel = document.getElementById('filtroCxpCuenta');
+    const ctaNombre = (ctaSel?.options[ctaSel.selectedIndex]?.getAttribute('data-nombre') || '').toLowerCase();
+    const desde = document.getElementById('filtroCxpDesde')?.value || '';
+    const hasta = document.getElementById('filtroCxpHasta')?.value || '';
 
-            let sumMonto = 0, sumPagado = 0, sumSaldo = 0;
-            filas.forEach(f => {
-                sumMonto += parseFloat(f.getAttribute('data-monto')) || 0;
-                sumPagado += parseFloat(f.getAttribute('data-pagado')) || 0;
-                sumSaldo += parseFloat(f.getAttribute('data-saldo')) || 0;
-            });
-
-            const mostrarHijos = forzarExpandir !== null ? forzarExpandir : gruposExpandidosManual;
-
-            const trGrupo = document.createElement('tr');
-            trGrupo.className = 'cxp-grupo-row';
-            trGrupo.setAttribute('data-gid', gid);
-            trGrupo.innerHTML = `
-                <td class="fw-bold">${proveedor}</td>
-                <td>
-                    <button type="button" class="btn btn-outline-primary cxp-btn-toggle-grupo me-1" onclick="toggleGrupoIndividualCxP('${gid}', this)">
-                        ${mostrarHijos ? '−' : '+'} ${filas.length} meses
-                    </button>
-                    <span class="fw-semibold">${conceptoBase}</span>
-                </td>
-                <td>${categoriaHtml}</td>
-                <td class="small text-muted">${vencIni} → ${vencFin}</td>
-                <td><span class="badge bg-secondary-subtle text-dark">${mon}</span></td>
-                <td class="text-end fw-bold">${formatearMonedaCxP(sumMonto, mon)}</td>
-                <td class="text-end text-success fw-bold">${formatearMonedaCxP(sumPagado, mon)}</td>
-                <td class="text-end ${sumSaldo > 0 ? 'text-danger' : 'text-muted'} fw-bold">${formatearMonedaCxP(sumSaldo, mon)}</td>
-                <td class="text-center"><span class="badge bg-info text-dark">Recurrente</span></td>
-                <td>-</td>
-                <td>-</td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="toggleGrupoIndividualCxP('${gid}', this.closest('tr').querySelector('.cxp-btn-toggle-grupo'))">
-                        ${mostrarHijos ? 'Ocultar' : 'Ver cuotas'}
-                    </button>
-                </td>
-            `;
-
-            tbody.insertBefore(trGrupo, primera);
-            filas.forEach(f => {
-                f.classList.add('cxp-hijo-row');
-                f.setAttribute('data-parent-gid', gid);
-                f.style.display = mostrarHijos ? '' : 'none';
-            });
+    const estadosActivos = Array.from(document.querySelectorAll('.chk-estado-cxp:checked')).map(c => c.value);
+    const lblEstados = document.getElementById('lblFiltroEstadosCxp');
+    if (lblEstados) {
+        if (estadosActivos.length === 0) {
+            lblEstados.textContent = 'Status (0 seleccionados)';
+        } else if (estadosActivos.length === 4) {
+            lblEstados.textContent = 'Status (4 seleccionados)';
         } else {
-            filas.forEach(f => {
-                f.classList.remove('cxp-hijo-row');
-                f.removeAttribute('data-parent-gid');
-                f.style.display = '';
-            });
+            lblEstados.textContent = `Status (${estadosActivos.length} seleccionados)`;
+        }
+    }
+
+    let sumAbierto = 0, cntAbierto = 0;
+    let sumVencido = 0, cntVencido = 0;
+    let sumPagado = 0, cntPagado = 0;
+
+    document.querySelectorAll('#cxpCuerpoTabla tr.cxp-item-row').forEach(tr => {
+        const texto = tr.getAttribute('data-texto') || '';
+        const fecha = tr.getAttribute('data-fecha') || '';
+        const estado = tr.getAttribute('data-estado') || '';
+        const esVencido = tr.getAttribute('data-vencido') === '1';
+        const rowCat = tr.getAttribute('data-categoria') || '';
+        const rowMet = tr.getAttribute('data-metodo') || '';
+        const rowCta = tr.getAttribute('data-cuenta') || '';
+        const saldo = parseFloat(tr.getAttribute('data-saldo')) || 0;
+        const pagado = parseFloat(tr.getAttribute('data-pagado')) || 0;
+
+        let visible = true;
+        if (q && !texto.includes(q)) visible = false;
+        if (catNombre && rowCat !== catNombre) visible = false;
+        if (met && rowMet !== met) visible = false;
+        if (ctaNombre && rowCta !== ctaNombre) visible = false;
+        if (desde && (!fecha || fecha < desde)) visible = false;
+        if (hasta && (!fecha || fecha > hasta)) visible = false;
+
+        if (visible && estadosActivos.length > 0) {
+            const matchAbierto = estadosActivos.includes('Pendiente') && (estado === 'Pendiente' || estado === 'Parcial') && !esVencido;
+            const matchVencido = estadosActivos.includes('Vencido') && esVencido;
+            const matchPagado = estadosActivos.includes('Pagado') && estado === 'Pagado';
+            const matchCancelado = estadosActivos.includes('Cancelado') && estado === 'Cancelado';
+            if (!(matchAbierto || matchVencido || matchPagado || matchCancelado)) visible = false;
+        }
+
+        tr.style.display = visible ? '' : 'none';
+
+        if (visible) {
+            if (estado !== 'Cancelado' && saldo > 0) {
+                sumAbierto += saldo;
+                cntAbierto++;
+                if (esVencido) {
+                    sumVencido += saldo;
+                    cntVencido++;
+                }
+            }
+            if (pagado > 0) {
+                sumPagado += pagado;
+                cntPagado++;
+            }
         }
     });
-}
 
-function toggleGrupoIndividualCxP(gid, btnToggle) {
-    const tbody = document.getElementById('cxpCuerpoTabla');
-    if (!tbody) return;
-    const hijos = tbody.querySelectorAll(`tr.cxp-hijo-row[data-parent-gid="${gid}"]`);
-    if (!hijos.length) return;
-    const estanOcultos = hijos[0].style.display === 'none';
-    hijos.forEach(h => {
-        h.style.display = estanOcultos ? '' : 'none';
-    });
-    if (btnToggle) {
-        const total = hijos.length;
-        btnToggle.textContent = estanOcultos ? `− ${total} meses` : `+ ${total} meses`;
-    }
-    const rowGrupo = tbody.querySelector(`tr.cxp-grupo-row[data-gid="${gid}"]`);
-    const btnVer = rowGrupo?.querySelector('td:last-child button');
-    if (btnVer) btnVer.textContent = estanOcultos ? 'Ocultar' : 'Ver cuotas';
-}
+    const fmtGs = v => '₲ ' + Math.round(v).toLocaleString('es-PY');
+    const elAb = document.getElementById('cardCxpAbierto');
+    const elAbC = document.getElementById('cardCxpAbiertoCount');
+    const elVe = document.getElementById('cardCxpVencido');
+    const elVeC = document.getElementById('cardCxpVencidoCount');
+    const elPa = document.getElementById('cardCxpPagado');
+    const elPaC = document.getElementById('cardCxpPagadoCount');
 
-function toggleTodosGruposCxP() {
-    gruposExpandidosManual = !gruposExpandidosManual;
-    agruparRecurrentesCxP(gruposExpandidosManual);
+    if (elAb) elAb.textContent = fmtGs(sumAbierto);
+    if (elAbC) elAbC.textContent = `${cntAbierto} título(s)`;
+    if (elVe) elVe.textContent = fmtGs(sumVencido);
+    if (elVeC) elVeC.textContent = `${cntVencido} título(s)`;
+    if (elPa) elPa.textContent = fmtGs(sumPagado);
+    if (elPaC) elPaC.textContent = `${cntPagado} título(s)`;
 }
 
 function toggleRecurrenciaCxP() {
@@ -761,13 +935,11 @@ function filtrarCuentasDevolucionCxP(selectPago) {
 
 function abrirModalPagoCxP(btn) {
     const id = btn.getAttribute('data-id');
-    const prov = btn.getAttribute('data-proveedor');
     const conc = btn.getAttribute('data-concepto');
     const mon = btn.getAttribute('data-moneda') || 'PYG';
     const saldo = parseFloat(btn.getAttribute('data-saldo')) || 0;
 
     document.getElementById('formPagarCxP').action = `/pagar-cxp/${id}`;
-    document.getElementById('lblCxPProveedor').innerText = prov;
     document.getElementById('lblCxPConcepto').innerText = conc;
     document.getElementById('cxpSaldoBase').value = saldo;
     document.getElementById('lblCxPSaldo').innerText = (mon === 'PYG' ? '₲ ' + Math.round(saldo).toLocaleString('es-PY') : mon + ' ' + saldo.toFixed(2));
@@ -850,23 +1022,8 @@ function limpiarFormatoCxP() {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-    agruparRecurrentesCxP(false);
     document.querySelectorAll('.select-pago-devolver-cxp').forEach(sel => filtrarCuentasDevolucionCxP(sel));
-
-    const form = document.getElementById('cxpFilterForm');
-    if (form) {
-        form.querySelectorAll('select, input[type="date"]').forEach(function(el) {
-            el.addEventListener('change', function() { form.submit(); });
-        });
-        let searchInput = form.querySelector('input[name="q"]');
-        if (searchInput) {
-            let timeout = null;
-            searchInput.addEventListener('input', function() {
-                clearTimeout(timeout);
-                timeout = setTimeout(function() { form.submit(); }, 600);
-            });
-        }
-    }
+    aplicarPeriodoRapidoCxp();
 });
 </script>
 {% endblock %}
