@@ -61,6 +61,8 @@
 
 <!-- Barra de Filtros -->
 <form method="GET" action="{{ url_for('main.cxp_vista') }}" class="card shadow-sm mb-3 p-3 bg-light" id="cxpFilterForm">
+    <input type="hidden" name="fecha_desde" id="filtroCxpDesde" value="{{ selected_desde }}">
+    <input type="hidden" name="fecha_hasta" id="filtroCxpHasta" value="{{ selected_hasta }}">
     <div class="row g-2 align-items-center">
         <div class="col-md-3">
             <div class="input-group input-group-sm">
@@ -136,16 +138,8 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-4">
-            <div class="d-flex align-items-center justify-content-between bg-white border rounded px-2 py-1 small text-muted" id="badgeRangoCxp">
-                <span id="txtRangoCxp">Período activo: Mes actual</span>
-                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="abrirModalPeriodoCxp()">Cambiar fechas</button>
-            </div>
-            <input type="hidden" name="fecha_desde" id="filtroCxpDesde" value="{{ selected_desde }}">
-            <input type="hidden" name="fecha_hasta" id="filtroCxpHasta" value="{{ selected_hasta }}">
-        </div>
-        <div class="col-md-2 text-end">
-            <button type="button" class="btn btn-outline-dark btn-sm w-100" onclick="limpiarFiltrosCxp()">
+        <div class="col-md-6 text-end">
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="limpiarFiltrosCxp()">
                 <i class="fa-solid fa-xmark me-1"></i> Limpiar
             </button>
         </div>
@@ -655,12 +649,6 @@ function fmtIsoDate(dObj) {
     return `${y}-${m}-${d}`;
 }
 
-function fmtBrDate(isoStr) {
-    if (!isoStr || !isoStr.includes('-')) return isoStr;
-    const [y, m, d] = isoStr.split('-');
-    return `${d}/${m}/${y}`;
-}
-
 function abrirModalPeriodoCxp() {
     const dEl = document.getElementById('filtroCxpDesde');
     const hEl = document.getElementById('filtroCxpHasta');
@@ -681,15 +669,9 @@ function aplicarModalPeriodoCxp() {
     if (dEl) dEl.value = mD;
     if (hEl) hEl.value = mH;
     if (perEl) perEl.value = 'digitar_periodo';
-    actualizarEtiquetaRangoCxp('Período: ' + (mD ? fmtBrDate(mD) : '...') + ' a ' + (mH ? fmtBrDate(mH) : '...'));
     const modalEl = document.getElementById('modalPeriodoCxp');
     bootstrap.Modal.getInstance(modalEl)?.hide();
     filtrarTablaCxpVivo();
-}
-
-function actualizarEtiquetaRangoCxp(texto) {
-    const el = document.getElementById('txtRangoCxp');
-    if (el) el.textContent = texto;
 }
 
 function aplicarPeriodoRapidoCxp() {
@@ -707,46 +689,38 @@ function aplicarPeriodoRapidoCxp() {
     if (sel === 'todos') {
         if (desdeEl) desdeEl.value = '';
         if (hastaEl) hastaEl.value = '';
-        actualizarEtiquetaRangoCxp('Período activo: Todo el período');
     } else if (sel === 'hoy') {
         const hoy = fmtIsoDate(ahora);
         if (desdeEl) desdeEl.value = hoy;
         if (hastaEl) hastaEl.value = hoy;
-        actualizarEtiquetaRangoCxp(`Período activo: Hoy (${fmtBrDate(hoy)})`);
     } else if (sel === 'manana') {
         const man = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1);
         const f = fmtIsoDate(man);
         if (desdeEl) desdeEl.value = f;
         if (hastaEl) hastaEl.value = f;
-        actualizarEtiquetaRangoCxp(`Período activo: Mañana (${fmtBrDate(f)})`);
     } else if (sel === 'prox_7' || sel === 'prox_28' || sel === 'prox_90') {
         const dias = sel === 'prox_7' ? 7 : (sel === 'prox_28' ? 28 : 90);
         const fin = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + dias);
         if (desdeEl) desdeEl.value = fmtIsoDate(ahora);
         if (hastaEl) hastaEl.value = fmtIsoDate(fin);
-        actualizarEtiquetaRangoCxp(`Período activo: Próximos ${dias} días`);
     } else if (sel === 'mes_actual') {
         const m = ahora.getMonth();
         const f1 = fmtIsoDate(new Date(anio, m, 1));
         const f2 = fmtIsoDate(new Date(anio, m + 1, 0));
         if (desdeEl) desdeEl.value = f1;
         if (hastaEl) hastaEl.value = f2;
-        actualizarEtiquetaRangoCxp(`Período activo: Mes actual (${fmtBrDate(f1)} - ${fmtBrDate(f2)})`);
     } else if (sel === 'diciembre') {
         if (desdeEl) desdeEl.value = `${anio}-12-01`;
         if (hastaEl) hastaEl.value = `${anio}-12-31`;
-        actualizarEtiquetaRangoCxp(`Período activo: Diciembre/${anio}`);
     } else if (sel === 'enero_sig') {
         const yEne = ahora.getMonth() === 11 ? anio + 1 : anio;
         if (desdeEl) desdeEl.value = `${yEne}-01-01`;
         if (hastaEl) hastaEl.value = `${yEne}-01-31`;
-        actualizarEtiquetaRangoCxp(`Período activo: Enero/${yEne}`);
     } else if (sel === 'febrero_sig') {
         const yFeb = ahora.getMonth() === 11 ? anio + 1 : anio;
         const finFeb = fmtIsoDate(new Date(yFeb, 2, 0));
         if (desdeEl) desdeEl.value = `${yFeb}-02-01`;
         if (hastaEl) hastaEl.value = finFeb;
-        actualizarEtiquetaRangoCxp(`Período activo: Febrero/${yFeb}`);
     }
     filtrarTablaCxpVivo();
 }
