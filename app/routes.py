@@ -2138,7 +2138,9 @@ def cxp_vista():
 
     cxp_list = query.order_by(CuentaPorPagar.fecha_vencimiento.asc(), CuentaPorPagar.id.asc()).all()
     cuentas = Cuenta.query.filter((Cuenta.activo == True) | (Cuenta.activo.is_(None))).all()
-    categorias = Categoria.query.filter((Categoria.activo == True) | (Categoria.activo.is_(None))).all()
+    todas_cats = Categoria.query.filter((Categoria.activo == True) | (Categoria.activo.is_(None))).all()
+    cats_egreso = [c for c in todas_cats if (c.tipo or '').strip().lower() in ('salida', 'egreso', 'gasto', 'cxp')]
+    categorias = cats_egreso if cats_egreso else todas_cats
     bloqueos_activos = BloqueoPeriodo.query.filter_by(estado='Bloqueado').all()
 
     return render_template('cxp.html',
@@ -2225,8 +2227,9 @@ def agregar_cxp():
         flash('Acceso no autorizado.', 'danger')
         return redirect(url_for('main.cxp_vista'))
     
-    proveedor = (request.form.get('proveedor') or '').strip()
-    concepto = (request.form.get('concepto') or '').strip()
+    descripcion_in = (request.form.get('descripcion') or request.form.get('concepto') or '').strip()
+    proveedor = (request.form.get('proveedor') or descripcion_in).strip()
+    concepto = descripcion_in
     categoria_id = int(request.form.get('categoria_id')) if request.form.get('categoria_id') else None
     moneda = request.form.get('moneda', 'PYG')
     metodo_pago = request.form.get('metodo_pago', '-')
@@ -2241,7 +2244,7 @@ def agregar_cxp():
         meses_rec = 1
     cantidad_meses = max(2, min(meses_rec, 60)) if repetir_mensual else 1
 
-    if proveedor and monto > 0:
+    if proveedor and concepto and monto > 0:
         for i in range(cantidad_meses):
             venc_i = sumar_meses(fecha_vencimiento, i)
             concepto_i = f"{concepto} ({i + 1}/{cantidad_meses})" if cantidad_meses > 1 else concepto
@@ -2275,8 +2278,9 @@ def editar_cxp(id):
         return redirect(url_for('main.cxp_vista'))
 
     cxp = CuentaPorPagar.query.get_or_404(id)
-    proveedor = (request.form.get('proveedor') or cxp.proveedor or '').strip()
-    concepto = (request.form.get('concepto') or cxp.concepto or '').strip()
+    descripcion_in = (request.form.get('descripcion') or request.form.get('concepto') or cxp.concepto or cxp.proveedor or '').strip()
+    proveedor = (request.form.get('proveedor') or descripcion_in).strip()
+    concepto = descripcion_in
     categoria_id = int(request.form.get('categoria_id')) if request.form.get('categoria_id') else None
     moneda = request.form.get('moneda', cxp.moneda or 'PYG')
     metodo_pago = request.form.get('metodo_pago', cxp.metodo_pago or '-')
