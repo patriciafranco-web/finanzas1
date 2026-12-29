@@ -492,7 +492,7 @@
                         <div class="modal fade" id="modalEditarPaquete{{ p.id }}" tabindex="-1">
                             <div class="modal-dialog modal-xl">
                                 <div class="modal-content">
-                                    <form action="{{ url_for('main.editar_paquete', id=p.id) }}" method="POST">
+                                    <form action="{{ url_for('main.editar_paquete', id=p.id) }}" method="POST" onsubmit="prepararEnvioPaquete(this)">
                                         <div class="modal-header bg-primary text-white">
                                             <h5 class="modal-title fw-bold">Editar Plan o Paquete: {{ p.nombre }}</h5>
                                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -852,7 +852,7 @@
 <div class="modal fade" id="modalPaquete" tabindex="-1">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
-            <form action="{{ url_for('main.agregar_paquete') }}" method="POST">
+            <form action="{{ url_for('main.agregar_paquete') }}" method="POST" onsubmit="prepararEnvioPaquete(this)">
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title fw-bold">Nuevo Plan o Paquete</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -938,6 +938,14 @@
 {% endif %}
 
 <script>
+function prepararEnvioPaquete(form) {
+    form.querySelectorAll('input[name="precio"], input[name="costo_unitario[]"]').forEach(inp => {
+        if (inp.value) {
+            inp.value = inp.value.replace(/\./g, '').replace(/\s+/g, '');
+        }
+    });
+}
+
 function filtrarYOrdenarTablaCadastros(tablaId) {
     const tabla = document.getElementById(tablaId);
     if (!tabla) return;
@@ -1010,11 +1018,14 @@ function agregarFilaItem() {
 
 function agregarFilaEditarPaquete(paqId) {
     const contenedor = document.getElementById(`contenedor-editar-paquete-${paqId}`);
-    const plantilla = document.querySelector('#contenedor-items-paquete .item-row');
+    const plantilla = contenedor?.querySelector('.item-row') || document.querySelector('#contenedor-items-paquete .item-row');
     if (contenedor && plantilla) {
         const nuevaFila = plantilla.cloneNode(true);
-        nuevaFila.querySelectorAll('input').forEach(input => input.value = input.name.includes('cantidad') ? '1' : '0');
-        nuevaFila.querySelector('select').selectedIndex = 0;
+        nuevaFila.querySelectorAll('input').forEach(input => {
+            input.value = input.name.includes('cantidad') ? '1' : '0';
+        });
+        const sel = nuevaFila.querySelector('select');
+        if (sel) sel.selectedIndex = 0;
         const subCol = nuevaFila.querySelector('.subtotal-item-col');
         if (subCol) subCol.textContent = '₲ 0';
         contenedor.appendChild(nuevaFila);
