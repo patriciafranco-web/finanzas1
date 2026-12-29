@@ -2669,27 +2669,47 @@ def editar_paquete(id):
         flash('Acceso no autorizado.', 'danger')
         return redirect(url_for('main.cadastros'))
     p = Paquete.query.get_or_404(id)
-    p.nombre = request.form.get('nombre')
+    p.nombre = (request.form.get('nombre') or p.nombre or '').strip()
     p.precio = limpiar_monto(request.form.get('precio', '0'))
     p.duracion_meses = int(request.form.get('duracion_meses') or 0)
-    
-    PaqueteItem.query.filter_by(paquete_id=p.id).delete()
-    
+
     servicio_ids = request.form.getlist('servicio_id[]')
     cantidades = request.form.getlist('cantidad[]')
     costos_unitarios = request.form.getlist('costo_unitario[]')
     repartos = request.form.getlist('reparto_adicional[]')
-    
-    for i in range(len(servicio_ids)):
-        if servicio_ids[i]:
-            db.session.add(PaqueteItem(
-                paquete_id=p.id,
-                servicio_id=int(servicio_ids[i]),
-                cantidad=int(cantidades[i]) if i < len(cantidades) and cantidades[i] else 1,
-                costo_unitario=limpiar_monto(costos_unitarios[i]) if i < len(costos_unitarios) and costos_unitarios[i] else 0.0,
-                reparto_adicional=limpiar_monto(repartos[i]) if i < len(repartos) and repartos[i] else 0.0
-            ))
-            
+
+    nuevos_items = []
+    for i, srv_raw in enumerate(servicio_ids):
+        srv_str = (srv_raw or '').strip()
+        if not srv_str:
+            continue
+        try:
+            srv_id = int(srv_str)
+        except ValueError:
+            continue
+        if not Servicio.query.get(srv_id):
+            continue
+
+        cant_raw = cantidades[i] if i < len(cantidades) else '1'
+        costo_raw = costos_unitarios[i] if i < len(costos_unitarios) else '0'
+        reparto_raw = repartos[i] if i < len(repartos) else '0'
+
+        cant_val = max(1, int(limpiar_monto(cant_raw) or 1))
+        costo_val = limpiar_monto(costo_raw)
+        reparto_val = limpiar_monto(reparto_raw)
+
+        nuevos_items.append(PaqueteItem(
+            paquete_id=p.id,
+            servicio_id=srv_id,
+            cantidad=cant_val,
+            costo_unitario=costo_val,
+            reparto_adicional=reparto_val
+        ))
+
+    PaqueteItem.query.filter_by(paquete_id=p.id).delete()
+    for item in nuevos_items:
+        db.session.add(item)
+
     cant_ventas = Venta.query.filter_by(paquete_id=p.id).count()
     db.session.commit()
     flash(f'Plan "{p.nombre}" actualizado para ventas nuevas. Las {cant_ventas} venta(s) ya registrada(s) con este plan no se modifican.', 'success')
